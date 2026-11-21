@@ -1284,14 +1284,14 @@ end;
 function hookGetThemeSysColor(theme: HTHEME; colorId: integer): COLORREF; stdcall;
 begin
   var kind: TThemeClass;
-  if kindOf(theme, kind) and (colorId >= 0) and (colorId <= COLOR_ENDCOLORS) then exit(COLORREF(pal[colorId]));
+  if kindOf(theme, kind) and (colorId >= 0) and (colorId <= COLOR_ENDCOLORS) and not paintingForeign then exit(COLORREF(pal[colorId]));
   result := origGetThemeSysColor(theme, colorId);
 end;
 
 function hookGetThemeSysColorBrush(theme: HTHEME; colorId: integer): HBRUSH; stdcall;
 begin
   var kind: TThemeClass;
-  if kindOf(theme, kind) and (colorId >= 0) and (colorId <= COLOR_ENDCOLORS) then exit(palBrushOf(colorId));
+  if kindOf(theme, kind) and (colorId >= 0) and (colorId <= COLOR_ENDCOLORS) and not paintingForeign then exit(palBrushOf(colorId));
   result := origGetThemeSysColorBrush(theme, colorId);
 end;
 
