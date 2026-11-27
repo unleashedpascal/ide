@@ -410,7 +410,11 @@ begin
   FChildren := TList.Create;
   FImageIndex := -1;
   FColor := clDefault;
-  if parent <> nil then parent.FChildren.Add(self);
+  // a node takes an empty box, shown with ShowCheckBoxes; tcNone leaves it without one
+  if parent <> nil then begin
+    FCheck := tcUnchecked;
+    parent.FChildren.Add(self);
+  end;
 end;
 
 destructor TTreeGridNode.Destroy;
@@ -558,7 +562,10 @@ begin
   FCheck := value;
   if FOwner = nil then exit;
   if FOwner.FAutoCheck and (value in [tcChecked, tcUnchecked]) then begin
-    for var i := 0 to FChildren.Count-1 do TTreeGridNode(FChildren[i]).setCheck(value);
+    for var i := 0 to FChildren.Count-1 do begin
+      var child := TTreeGridNode(FChildren[i]);
+      if child.FCheck <> tcNone then child.setCheck(value);
+    end;
     FOwner.propagateCheck(FParent);
   end;
   FOwner.Invalidate;
@@ -706,16 +713,19 @@ end;
 
 procedure TTreeGrid.propagateCheck(node: TTreeGridNode);
 begin
-  // a parent is checked when every child is, mixed when some are
-  while (node <> nil) and (node <> FRoot) do begin
+  // a parent is checked when every child with a box is, mixed when some are;
+  // a parent without a box stays without one and ends the walk
+  while (node <> nil) and (node <> FRoot) and (node.FCheck <> tcNone) do begin
     var checked := 0;
     var mixed := 0;
+    var none := 0;
     for var i := 0 to node.Count-1 do
       match node.Children[i].Check of
         tcChecked: inc(checked);
         tcMixed: inc(mixed);
+        tcNone: inc(none);
       end;
-    node.FCheck := if (checked = node.Count) and (node.Count > 0) then tcChecked else if (checked+mixed > 0) then tcMixed else tcUnchecked;
+    node.FCheck := if (checked = node.Count-none) and (node.Count > none) then tcChecked else if (checked+mixed > 0) then tcMixed else tcUnchecked;
     node := node.Parent;
   end;
 end;
@@ -1048,7 +1058,9 @@ begin
     if FShowLines then begin
       var cx := x+indent div 2;
       var cy := top+rh div 2;
-      sp.FillRect(Rect(cx, cy, x+indent, cy+1), lineColor);
+      // across to a small gap before the check box, or before the text when the node shows none
+      var itemLeft := x+indent+(if FShowCheckBoxes and (node.Check <> tcNone) then scaled(self, 2) else checkW+pad div 2);
+      sp.FillRect(Rect(cx, cy, itemLeft-scaled(self, 3), cy+1), lineColor);
       var up := node.PreviousSibling <> nil;
       var down := node.NextSibling <> nil;
       sp.FillRect(Rect(cx, (if up or (node.Parent <> FRoot) then top else cy), cx+1, (if down then top+rh else cy)), lineColor);
@@ -1202,7 +1214,7 @@ begin
     node.Expanded := not node.Expanded;
     exit;
   end;
-  if FShowCheckBoxes and (px >= markLeft+indent) and (px < markLeft+indent+rowPx) and not FReadOnly then begin
+  if FShowCheckBoxes and (node.Check <> tcNone) and (px >= markLeft+indent) and (px < markLeft+indent+rowPx) and not FReadOnly then begin
     node.Check := if node.Check = tcChecked then tcUnchecked else tcChecked;
     exit;
   end;
@@ -1284,7 +1296,7 @@ begin
       else if (node <> nil) and (node.Parent <> FRoot) then FocusedNode := node.Parent;
     end;
     VK_MULTIPLY: if node <> nil then node.Expand(true);
-    VK_SPACE: if (node <> nil) and FShowCheckBoxes and not FReadOnly then node.Check := if node.Check = tcChecked then tcUnchecked else tcChecked;
+    VK_SPACE: if (node <> nil) and FShowCheckBoxes and (node.Check <> tcNone) and not FReadOnly then node.Check := if node.Check = tcChecked then tcUnchecked else tcChecked;
     VK_F2, VK_RETURN: begin
       if node <> nil then for var c := 0 to FColumns.Count-1 do if FColumns[c].Editable then begin beginEdit(node, c); break; end;
     end;
