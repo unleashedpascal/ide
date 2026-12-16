@@ -180,6 +180,9 @@ type
     function takeEditorLayout(const name: string; out data: TEditorWindowData): boolean;
     procedure dropEditorLayouts;
     function createEditorWindow(editor: TCustomForm; designer, defaults: boolean): TDockWindow;
+    function mainNotebook: TSourceEditorWindowInterface;
+    function windowOfEditor(editor: TSourceEditorInterface): TDockWindow;
+    function editorInMain(editor: TSourceEditorInterface): TSourceEditorInterface;
   public
     constructor Create;
     destructor Destroy; override;
@@ -216,8 +219,12 @@ type
     procedure placePane(host: TPaneHost; const name: string; side: TDockSide);
     // the designer window whose editor shows the unit of the file; nil when none
     function designerWindowOf(const fileName: string): TDockWindow;
-    // the form of a unit shown in a designer window opens there, and the window comes to the front
+    // the form of a unit shown in a designer window opens there, the form of a unit in an editor
+    // window opens in the main window, and that window comes to the front
     function pickDesignerEditor(editor: TSourceEditorInterface): TSourceEditorInterface;
+    // the code of a unit in a designer window opens in the main window or in an editor window
+    // that has the unit, and that window comes to the front
+    function pickCodeEditor(editor: TSourceEditorInterface): TSourceEditorInterface;
   end;
 
   { TPanesDesktopOpt }
@@ -1099,8 +1106,10 @@ procedure TPanesDockMaster.styleWindows;
       exit;
     end;
     if pages.ShowTabs then pages.ShowTabs := false;
-    // a form that got here anyway goes to the window that owns it
-    if (pages.ActivePage <> code) and (IDETabMaster <> nil) then IDETabMaster.ShowDesigner(editor);
+    // a form that got here anyway goes to the window that owns it, and the code comes back
+    if pages.ActivePage = code then exit;
+    if IDETabMaster <> nil then IDETabMaster.ShowDesigner(editor);
+    if code is TTabSheet then pages.ActivePage := TTabSheet(code);
   end;
 
 begin
@@ -1540,14 +1549,75 @@ begin
   end;
 end;
 
+// the page of the window that edits the file; nil when the window does not have it open
+function editorIn(notebook: TSourceEditorWindowInterface; const fileName: string): TSourceEditorInterface;
+begin
+  result := nil;
+  if notebook = nil then exit;
+  for var i := 0 to notebook.Count-1 do if CompareFilenames(notebook.Items[i].FileName, fileName) = 0 then exit(notebook.Items[i]);
+end;
+
+function TPanesDockMaster.mainNotebook: TSourceEditorWindowInterface;
+begin
+  result := if (fCenter <> nil) and (fCenter.hostedForm is TSourceEditorWindowInterface) then TSourceEditorWindowInterface(fCenter.hostedForm) else nil;
+end;
+
+// the extra window whose editor holds the page; nil for the main window
+function TPanesDockMaster.windowOfEditor(editor: TSourceEditorInterface): TDockWindow;
+begin
+  result := nil;
+  var notebook := SourceEditorManagerIntf.SourceWindowWithEditor(editor);
+  if notebook = nil then exit;
+  for var i := 0 to fWindows.Count-1 do if windows(i).notebook = notebook then exit(windows(i));
+end;
+
+// the page of the main window that edits the same file, opened as a copy when it has none
+function TPanesDockMaster.editorInMain(editor: TSourceEditorInterface): TSourceEditorInterface;
+begin
+  var main := mainNotebook;
+  result := editorIn(main, editor.FileName);
+  if (result <> nil) or (main = nil) then exit;
+  for var i := 0 to SourceEditorManagerIntf.SourceWindowCount-1 do if SourceEditorManagerIntf.SourceWindows[i] = main then begin
+    editor.CopyToWindow(i);
+    exit(editorIn(main, editor.FileName));
+  end;
+end;
+
 function TPanesDockMaster.pickDesignerEditor(editor: TSourceEditorInterface): TSourceEditorInterface;
 begin
   result := editor;
   if editor = nil then exit;
   var window := designerWindowOf(editor.FileName);
-  if (window = nil) or (window.notebook.ActiveEditor = editor) then exit;
-  result := window.notebook.ActiveEditor;
-  window.Show;
+  if window <> nil then begin
+    if window.notebook.ActiveEditor = editor then exit;
+    result := window.notebook.ActiveEditor;
+    window.ShowOnTop;
+    exit;
+  end;
+  // an editor window shows code only
+  window := windowOfEditor(editor);
+  if (window = nil) or window.designer then exit;
+  result := editorInMain(editor);
+  if (result <> nil) and (fMainBar <> nil) then fMainBar.ShowOnTop;
+end;
+
+function TPanesDockMaster.pickCodeEditor(editor: TSourceEditorInterface): TSourceEditorInterface;
+begin
+  result := editor;
+  if editor = nil then exit;
+  var window := windowOfEditor(editor);
+  if (window = nil) or not window.designer then exit;
+  var target: TCustomForm := fMainBar;
+  result := editorIn(mainNotebook, editor.FileName);
+  if result = nil then for var i := 0 to fWindows.Count-1 do begin
+    if windows(i).designer then continue;
+    result := editorIn(windows(i).notebook, editor.FileName);
+    if result = nil then continue;
+    target := windows(i);
+    break;
+  end;
+  if result = nil then result := editorInMain(editor);
+  if (result <> nil) and (target <> nil) then target.ShowOnTop;
 end;
 
 // -- TPanesDesktopOpt ----------------------------------------------------------

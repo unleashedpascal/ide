@@ -628,7 +628,8 @@ type
   end;
 
   // picks the editor that shows the designer of a unit: the given one, or the
-  // editor of a window that holds the form of the unit already
+  // editor of a window that holds the form of the unit already; nil when no
+  // window can show it
   TPickDesignerEditor = function(editor: TSourceEditorInterface): TSourceEditorInterface of object;
 
   // how every icon is fitted to the surface it sits on, percentages 0..100: on a dark surface
@@ -649,6 +650,8 @@ var
   IDETabMaster: TIDETabMaster = nil;
   // set by a docking package whose windows hold forms
   OnPickDesignerEditor: TPickDesignerEditor = nil;
+  // the same for the code of a unit, when the window of the editor shows forms only
+  OnPickCodeEditor: TPickDesignerEditor = nil;
   // set by the IDE: rolls a random editor color scheme for the current IDE colors and makes it
   // current; with keepExisting a scheme rolled earlier stays as it is
   OnRollThemeScheme: procedure(keepExisting: boolean) = nil;

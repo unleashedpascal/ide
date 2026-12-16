@@ -434,6 +434,7 @@ begin
   if dockMaster = nil then exit;
   dockMaster.onWindowCreated := @glue.windowCreated;
   OnPickDesignerEditor := @dockMaster.pickDesignerEditor;
+  OnPickCodeEditor := @dockMaster.pickCodeEditor;
   paneSettings := loadPaneSettings;
   dockMaster.applySettings(paneSettings.headerShown, paneSettings.padding);
   RegisterIDEOptionsEditor(GroupEditor, TPanesOptionsFrame, OPTIONS_FRAME_ID);

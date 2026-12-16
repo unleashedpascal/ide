@@ -240,6 +240,8 @@ var
 begin
   {$IFDEF DEBUGDOCKEDFORMEDITOR} DebugLn('TDockedTabMaster.ShowCode'); {$ENDIF}
   if ASourceEditor = nil then Exit;
+  if Assigned(OnPickCodeEditor) then ASourceEditor := OnPickCodeEditor(ASourceEditor);
+  if ASourceEditor = nil then Exit;
   SourceEditorManagerIntf.ActiveEditor := ASourceEditor;
   LPageCtrl := SourceWindows.FindPageControl(ASourceEditor);
   LPageCtrl.ShowCode;
@@ -253,6 +255,7 @@ begin
   {$IFDEF DEBUGDOCKEDFORMEDITOR} DebugLn('TDockedTabMaster.ShowDesigner'); {$ENDIF}
   if ASourceEditor = nil then Exit;
   if Assigned(OnPickDesignerEditor) then ASourceEditor := OnPickDesignerEditor(ASourceEditor);
+  if ASourceEditor = nil then Exit;
   SourceEditorManagerIntf.ActiveEditor := ASourceEditor;
   LPageCtrl := SourceWindows.FindPageControl(ASourceEditor);
   LPageCtrl.ShowDesigner(AIndex);
