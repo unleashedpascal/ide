@@ -27,7 +27,8 @@ type
     fViews: TFPList;
     fSettings: TMapSettings;
     fHooked: boolean;
-    // editor windows that show no map
+    // editor windows with a state of their own; the others follow the setting
+    fShownWindows: TFPList;
     fHiddenWindows: TFPList;
     fOnApplied: TNotifyEvent;
     function viewCount: integer;
@@ -35,8 +36,9 @@ type
     function viewFor(aEditor: TSourceEditorInterface): TMiniMapView;
     procedure configView(view: TMiniMapView);
     procedure hookEvents(enable: boolean);
-    procedure attachOpenEditors;
-    procedure detachAll;
+    procedure dropView(view: TMiniMapView);
+    procedure syncEditor(aEditor: TSourceEditorInterface);
+    procedure syncOpenEditors;
     procedure editorCreated(Sender: TObject);
     procedure editorReconfigured(Sender: TObject);
     procedure editorDestroyed(Sender: TObject);
@@ -49,7 +51,7 @@ type
     procedure saveConfig;
     procedure applySettings(const src: TMapSettings);
     procedure toggleShown;
-    // the maps of one editor window, on top of the global setting
+    // the maps of one editor window; a window never set follows the setting
     function windowShown(window: TSourceEditorWindowInterface): boolean;
     procedure setWindowShown(window: TSourceEditorWindowInterface; shown: boolean);
     property settings: TMapSettings read fSettings;
@@ -66,6 +68,7 @@ constructor TMiniMapManager.Create(aOwner: TComponent);
 begin
   inherited Create(aOwner);
   fViews := TFPList.Create;
+  fShownWindows := TFPList.Create;
   fHiddenWindows := TFPList.Create;
   fSettings := defaultMapSettings;
 end;
@@ -74,24 +77,25 @@ destructor TMiniMapManager.Destroy;
 begin
   hookEvents(False);
   fViews.Free;
+  fShownWindows.Free;
   fHiddenWindows.Free;
   inherited Destroy;
 end;
 
 function TMiniMapManager.windowShown(window: TSourceEditorWindowInterface): boolean;
 begin
-  result := fHiddenWindows.IndexOf(window) < 0;
+  if fHiddenWindows.IndexOf(window) >= 0 then exit(false);
+  result := fSettings.shown or (fShownWindows.IndexOf(window) >= 0);
 end;
 
 procedure TMiniMapManager.setWindowShown(window: TSourceEditorWindowInterface; shown: boolean);
 begin
-  if (window = nil) or (shown = windowShown(window)) then exit;
-  if shown then fHiddenWindows.Remove(window) else begin
-    fHiddenWindows.Add(window);
-    window.FreeNotification(self);
-  end;
-  for var i := 0 to window.Count-1 do
-    if shown then editorCreated(window.Items[i]) else editorDestroyed(window.Items[i]);
+  if window = nil then exit;
+  fShownWindows.Remove(window);
+  fHiddenWindows.Remove(window);
+  if shown then fShownWindows.Add(window) else fHiddenWindows.Add(window);
+  window.FreeNotification(self);
+  for var i := 0 to window.Count-1 do syncEditor(window.Items[i]);
 end;
 
 function TMiniMapManager.viewCount: integer;
@@ -140,35 +144,43 @@ begin
   end;
 end;
 
-procedure TMiniMapManager.attachOpenEditors;
+procedure TMiniMapManager.dropView(view: TMiniMapView);
+begin
+  fViews.Remove(view);
+  view.unhook;
+  view.Hide;
+  Application.ReleaseComponent(view);
+end;
+
+// gives the editor its map or takes it away, as its window says
+procedure TMiniMapManager.syncEditor(aEditor: TSourceEditorInterface);
+begin
+  var win := SourceEditorManagerIntf.SourceWindowWithEditor(aEditor);
+  var wanted := (win <> nil) and windowShown(win);
+  var view := viewFor(aEditor);
+  // a map that moved with its editor still belongs to the window it left
+  if (view <> nil) and (not wanted or (view.Owner <> win)) then begin
+    dropView(view);
+    view := nil;
+  end;
+  if (view <> nil) or not wanted then exit;
+  view := TMiniMapView.Create(win);
+  fViews.Add(view);
+  view.FreeNotification(self);
+  configView(view);
+  view.editor := aEditor; // parents the map inside the editor
+end;
+
+procedure TMiniMapManager.syncOpenEditors;
 begin
   if SourceEditorManagerIntf = nil then exit;
   for var i := 0 to SourceEditorManagerIntf.SourceEditorCount-1 do
-    editorCreated(SourceEditorManagerIntf.SourceEditors[i]);
-end;
-
-procedure TMiniMapManager.detachAll;
-begin
-  while viewCount > 0 do begin
-    var view := viewAt(viewCount-1);
-    fViews.Delete(viewCount-1);
-    view.unhook;
-    view.Hide;
-    Application.ReleaseComponent(view);
-  end;
+    syncEditor(SourceEditorManagerIntf.SourceEditors[i]);
 end;
 
 procedure TMiniMapManager.editorCreated(Sender: TObject);
 begin
-  var ed := TSourceEditorInterface(Sender);
-  if viewFor(ed) <> nil then exit;
-  var win := SourceEditorManagerIntf.SourceWindowWithEditor(ed);
-  if (win = nil) or not windowShown(win) then exit;
-  var view := TMiniMapView.Create(win);
-  fViews.Add(view);
-  view.FreeNotification(self);
-  configView(view);
-  view.editor := ed; // parents the map inside the editor
+  syncEditor(TSourceEditorInterface(Sender));
 end;
 
 procedure TMiniMapManager.editorReconfigured(Sender: TObject);
@@ -180,11 +192,7 @@ end;
 procedure TMiniMapManager.editorDestroyed(Sender: TObject);
 begin
   var view := viewFor(TSourceEditorInterface(Sender));
-  if view = nil then exit;
-  fViews.Remove(view);
-  view.unhook;
-  view.Hide;
-  Application.ReleaseComponent(view);
+  if view <> nil then dropView(view);
 end;
 
 procedure TMiniMapManager.Notification(AComponent: TComponent; Operation: TOperation);
@@ -192,6 +200,7 @@ begin
   inherited Notification(AComponent, Operation);
   if Operation <> opRemove then exit;
   if AComponent is TMiniMapView then fViews.Remove(AComponent);
+  fShownWindows.Remove(AComponent);
   fHiddenWindows.Remove(AComponent);
 end;
 
@@ -208,15 +217,14 @@ end;
 procedure TMiniMapManager.applySettings(const src: TMapSettings);
 begin
   fSettings := clampMapSettings(src);
-  hookEvents(fSettings.shown);
-  if fSettings.shown then begin
-    attachOpenEditors;
-    for var i := 0 to viewCount-1 do begin
-      configView(viewAt(i));
-      viewAt(i).reconfigure;
-    end;
-  end else
-    detachAll;
+  // the events stay hooked while no map shows: a window with a state of its
+  // own may show one, and a closing editor has to let go of its map
+  hookEvents(True);
+  syncOpenEditors;
+  for var i := 0 to viewCount-1 do begin
+    configView(viewAt(i));
+    viewAt(i).reconfigure;
+  end;
   if Assigned(fOnApplied) then fOnApplied(self);
 end;
 

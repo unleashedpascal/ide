@@ -1227,8 +1227,9 @@ begin
   if restored then begin
     applyWindow(window, saved.window);
     saved.window.root.Free;
-    if (mapManager <> nil) and (window.notebook <> nil) then mapManager.setWindowShown(window.notebook, saved.codeMap);
   end else window.Show;
+  // a new window starts with the code map as the main window has it, a saved one as it was left
+  if (mapManager <> nil) and (window.notebook <> nil) then mapManager.setWindowShown(window.notebook, if restored then saved.codeMap else mapManager.settings.shown);
   if bringToFront and not window.Active then window.ShowOnTop;
 end;
 
