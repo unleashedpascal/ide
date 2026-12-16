@@ -34,6 +34,7 @@ type
     procedure menuShow(Sender: TObject);
     procedure identifyClick(Sender: TObject);
     procedure headersClick(Sender: TObject);
+    procedure onTopClick(Sender: TObject);
     procedure paneClick(Sender: TObject);
     procedure newPaneWindowClick(Sender: TObject);
     procedure newEditorWindowClick(Sender: TObject);
@@ -60,6 +61,7 @@ const
   TAG_CODE_MAP = -8;
   // the separator closing the pane list; new panes go in front of it
   TAG_LIST_END = -9;
+  TAG_ON_TOP = -10;
 
 var
   glue: TMenuGlue = nil;
@@ -68,6 +70,7 @@ var
   debugSection: TIDEMenuSection = nil;
   identifyItem: TIDEMenuCommand = nil;
   headersItem: TIDEMenuCommand = nil;
+  onTopItem: TIDEMenuCommand = nil;
   designerItem: TIDEMenuCommand = nil;
   // pane name per command, the command index is the UserTag
   names: TStringList = nil;
@@ -162,6 +165,7 @@ begin
   refreshChecks(dockMaster.mainBar);
   identifyItem.Checked := dockMaster.identify;
   headersItem.Checked := paneSettings.headerShown;
+  onTopItem.Checked := paneSettings.windowsOnTop;
   designerItem.Enabled := designerAvailable;
 end;
 
@@ -198,6 +202,13 @@ procedure TMenuGlue.headersClick(Sender: TObject);
 begin
   var next := paneSettings;
   next.headerShown := not next.headerShown;
+  applyPaneSettings(next);
+end;
+
+procedure TMenuGlue.onTopClick(Sender: TObject);
+begin
+  var next := paneSettings;
+  next.windowsOnTop := not next.windowsOnTop;
   applyPaneSettings(next);
 end;
 
@@ -337,6 +348,7 @@ begin
   addItem(window, panes, MENU_NEW_DESIGNER_WINDOW, @newDesignerWindowClick, TAG_DESIGNER);
   addItem(window, panes, '-', nil, TAG_NONE);
   addItem(window, panes, MENU_SHOW_HEADERS, @headersClick, TAG_HEADERS);
+  addItem(window, panes, MENU_WINDOWS_ON_TOP, @onTopClick, TAG_ON_TOP);
   windowPanesShow(panes);
   window.Menu := menu;
 end;
@@ -373,6 +385,7 @@ begin
   itemByTag(top, TAG_IDENTIFY).Checked := (dockMaster <> nil) and dockMaster.identify;
   itemByTag(top, TAG_DESIGNER).Enabled := designerAvailable;
   itemByTag(top, TAG_HEADERS).Checked := paneSettings.headerShown;
+  itemByTag(top, TAG_ON_TOP).Checked := paneSettings.windowsOnTop;
 end;
 
 procedure TMenuGlue.windowPaneClick(Sender: TObject);
@@ -429,6 +442,7 @@ begin
   designerItem := RegisterIDEMenuCommand(windowsSection, 'itmPanesNewDesignerWindow', MENU_NEW_DESIGNER_WINDOW, @glue.newDesignerWindowClick);
   var optionsSection := RegisterIDEMenuSection(panesMenu, 'itmPanesOptions');
   headersItem := RegisterIDEMenuCommand(optionsSection, 'itmPanesHeaders', MENU_SHOW_HEADERS, @glue.headersClick);
+  onTopItem := RegisterIDEMenuCommand(optionsSection, 'itmPanesOnTop', MENU_WINDOWS_ON_TOP, @glue.onTopClick);
   buildList;
   hideMovedViewItems;
   if dockMaster = nil then exit;
@@ -437,6 +451,7 @@ begin
   OnPickCodeEditor := @dockMaster.pickCodeEditor;
   paneSettings := loadPaneSettings;
   dockMaster.applySettings(paneSettings.headerShown, paneSettings.padding);
+  dockMaster.windowsOnTop := paneSettings.windowsOnTop;
   RegisterIDEOptionsEditor(GroupEditor, TPanesOptionsFrame, OPTIONS_FRAME_ID);
 end;
 

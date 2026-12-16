@@ -116,6 +116,7 @@ type
     fOnWindowCreated: TNotifyEvent;
     fDrag: TDragSession;
     fIdentify: boolean;
+    fWindowsOnTop: boolean;
     fTopHeight: integer;
     fTabMenu: TPopupMenu;
     fMenuFrame: TPaneFrame;
@@ -126,6 +127,9 @@ type
     function estimateTopHeight: integer;
     procedure layoutMainHost;
     procedure setIdentify(value: boolean);
+    procedure setWindowsOnTop(value: boolean);
+    procedure placeWindow(window: TDockWindow);
+    procedure placeWindowsAsync(data: PtrInt);
     procedure tabPopup(Sender: TObject; tab: integer; const screenPos: TPoint);
     procedure tabMenuMove(Sender: TObject);
     procedure tabMenuClose(Sender: TObject);
@@ -209,6 +213,9 @@ type
     property mainBar: TCustomForm read fMainBar;
     // every pane shows its name over its body; Esc or a click into the editor ends it
     property identify: boolean read fIdentify write setIdentify;
+    // the extra windows stay above the main window; off, each is a window of its own with a
+    // taskbar button, behind whatever window is clicked
+    property windowsOnTop: boolean read fWindowsOnTop write setWindowsOnTop;
     // relayouts every frame after the title bar or padding settings changed
     procedure applySettings(headerShown: boolean; padding: integer);
     // window that receives the next pane opened from its own menu; nil means the defaults
@@ -451,6 +458,7 @@ begin
   fWindows := TFPList.Create;
   fFrames := TFPList.Create;
   fPending := TFPList.Create;
+  fWindowsOnTop := true;
   Application.AddOnIdleHandler(@idle);
   Application.AddOnKeyDownHandler(@keyDown);
   Application.AddOnUserInputHandler(@userInput);
@@ -472,6 +480,7 @@ begin
   Application.RemoveOnUserInputHandler(@userInput);
   Application.RemoveOnMinimizeHandler(@appMinimize);
   Application.RemoveOnRestoreHandler(@appRestore);
+  Application.RemoveAsyncCalls(Self);
   if IDEDockMaster = Self then IDEDockMaster := nil;
   if dockMaster = Self then dockMaster := nil;
   fWindows.Free;
@@ -500,6 +509,8 @@ end;
 procedure TPanesDockMaster.formAdded(Sender: TObject; Form: TCustomForm);
 begin
   if (fMainBar = nil) or (Form = fMainBar) then exit;
+  // a pane window gets its place when it is made
+  if Form is TDockWindow then exit;
   if [csDesigning, csDesignInstance] * Form.ComponentState <> [] then exit;
   if Form.PopupMode <> pmNone then exit;
   // a form whose window exists already would be recreated here, in the middle
@@ -1164,6 +1175,33 @@ begin
   end;
 end;
 
+// owned by the main window, the window stays above it without blocking it;
+// not owned, it is a window like the main one, with its own taskbar button
+procedure TPanesDockMaster.placeWindow(window: TDockWindow);
+begin
+  if fWindowsOnTop then begin
+    window.ShowInTaskBar := stDefault;
+    window.PopupParent := fMainBar;
+  end else begin
+    window.PopupMode := pmNone;
+    window.ShowInTaskBar := stAlways;
+  end;
+end;
+
+procedure TPanesDockMaster.placeWindowsAsync(data: PtrInt);
+begin
+  for var i := 0 to fWindows.Count-1 do placeWindow(windows(i));
+end;
+
+// a new owner rebuilds the window, and the change may come from the menu of
+// that very window, so the open windows follow once the click is done
+procedure TPanesDockMaster.setWindowsOnTop(value: boolean);
+begin
+  if value = fWindowsOnTop then exit;
+  fWindowsOnTop := value;
+  Application.QueueAsyncCall(@placeWindowsAsync, 0);
+end;
+
 procedure TPanesDockMaster.applySettings(headerShown: boolean; padding: integer);
 begin
   paneHeaderShown := headerShown;
@@ -1368,8 +1406,7 @@ begin
   if withCenter then result.createCenter;
   result.designer := designer;
   result.OnClose := @windowClose;
-  // owned by the main window, so it stays above it without blocking it
-  result.PopupParent := fMainBar;
+  placeWindow(result);
   var r := Screen.WorkAreaRect;
   if fMainBar <> nil then r := fMainBar.BoundsRect;
   result.SetBounds(r.Left+60, r.Top+60, 700, 500);

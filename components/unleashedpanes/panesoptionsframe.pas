@@ -25,6 +25,7 @@ type
   // the Panes page of the IDE options, under Editor
   TPanesOptionsFrame = class(TAbstractIDEOptionsEditor)
     CheckBoxHeaders: TCheckBox;
+    CheckBoxOnTop: TCheckBox;
     LabelPadding: TLabel;
     SpinEditPadding: TSpinEdit;
     ButtonResetDefaults: TButton;
@@ -53,7 +54,10 @@ implementation
 procedure applyPaneSettings(const src: TPaneSettings);
 begin
   paneSettings := clampPaneSettings(src);
-  if dockMaster <> nil then dockMaster.applySettings(paneSettings.headerShown, paneSettings.padding);
+  if dockMaster <> nil then begin
+    dockMaster.applySettings(paneSettings.headerShown, paneSettings.padding);
+    dockMaster.windowsOnTop := paneSettings.windowsOnTop;
+  end;
   savePaneSettings(paneSettings);
 end;
 
@@ -67,6 +71,7 @@ end;
 procedure TPanesOptionsFrame.Setup(ADialog: TAbstractOptionsEditorDialog);
 begin
   CheckBoxHeaders.Caption := OPTIONS_HEADERS;
+  CheckBoxOnTop.Caption := OPTIONS_WINDOWS_ON_TOP;
   LabelPadding.Caption := OPTIONS_PADDING;
   ButtonResetDefaults.Caption := OPTIONS_RESET;
   SpinEditPadding.MinValue := PADDING_MIN;
@@ -76,6 +81,7 @@ end;
 procedure TPanesOptionsFrame.showSettings(const src: TPaneSettings);
 begin
   CheckBoxHeaders.Checked := src.headerShown;
+  CheckBoxOnTop.Checked := src.windowsOnTop;
   SpinEditPadding.Value := src.padding;
 end;
 
@@ -88,6 +94,7 @@ procedure TPanesOptionsFrame.WriteSettings(AOptions: TAbstractIDEOptions);
 begin
   var next := paneSettings;
   next.headerShown := CheckBoxHeaders.Checked;
+  next.windowsOnTop := CheckBoxOnTop.Checked;
   next.padding := SpinEditPadding.Value;
   applyPaneSettings(next);
 end;

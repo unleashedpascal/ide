@@ -32,8 +32,10 @@ resourcestring
   WINDOW_DESIGNER = 'Designer';
   MENU_DEBUG = 'Debug';
   MENU_SHOW_HEADERS = 'Show pane title bars';
+  MENU_WINDOWS_ON_TOP = 'Keep windows above the main window';
   OPTIONS_TITLE = 'Panes';
   OPTIONS_HEADERS = 'Show pane title bars';
+  OPTIONS_WINDOWS_ON_TOP = 'Keep the extra windows above the main window';
   OPTIONS_PADDING = 'Body padding (pixels)';
   OPTIONS_RESET = 'Reset to defaults';
   HINT_CLOSE = 'Close';

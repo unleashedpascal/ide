@@ -70,6 +70,10 @@ msgstr ""
 msgid "View"
 msgstr ""
 
+#: panesstrings.menu_windows_on_top
+msgid "Keep windows above the main window"
+msgstr ""
+
 #: panesstrings.options_headers
 msgctxt "panesstrings.options_headers"
 msgid "Show pane title bars"
@@ -86,6 +90,10 @@ msgstr ""
 #: panesstrings.options_title
 msgctxt "panesstrings.options_title"
 msgid "Panes"
+msgstr ""
+
+#: panesstrings.options_windows_on_top
+msgid "Keep the extra windows above the main window"
 msgstr ""
 
 #: panesstrings.pane_anchor_editor
