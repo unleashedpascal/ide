@@ -170,6 +170,7 @@ type
     procedure styleWindows;
     procedure showMain;
     procedure showEditor(aForm: TCustomForm; bringToFront: boolean);
+    function shownInstance(aForm: TCustomForm): TCustomForm;
     procedure showPane(aForm: TCustomForm; bringToFront: boolean);
     procedure applyMainBounds;
     function captureNode(control: TControl; weight: double): TLayoutNode;
@@ -1242,8 +1243,42 @@ begin
   if bringToFront and not window.Active then window.ShowOnTop;
 end;
 
+// where a call for a pane with copies goes: the instance in the front
+// window, else the form itself when it is docked, else a docked copy
+function TPanesDockMaster.shownInstance(aForm: TCustomForm): TCustomForm;
+begin
+  result := aForm;
+  var descriptor := descriptorOf(aForm.Name);
+  if not (pfCanDuplicate in descriptor.flags) then exit;
+  var front: TCustomForm := Screen.ActiveCustomForm;
+  if front <> nil then front := GetParentForm(front);
+  var other: TCustomForm := nil;
+  for var i := 0 to fFrames.Count-1 do begin
+    var frame := TPaneFrame(fFrames[i]);
+    for var k := 0 to frame.formCount-1 do begin
+      var candidate := frame.forms[k];
+      // a closed pane stays in its frame until the release queued for it runs
+      if (fPending.IndexOf(candidate) >= 0) or not SameText(descriptorOf(candidate.Name).name, descriptor.name) then continue;
+      if GetParentForm(frame) = front then exit(candidate);
+      if other = nil then other := candidate;
+    end;
+  end;
+  if (other <> nil) and ((frameOf(aForm) = nil) or (fPending.IndexOf(aForm) >= 0)) then result := other;
+end;
+
 procedure TPanesDockMaster.showPane(aForm: TCustomForm; bringToFront: boolean);
 begin
+  // a shortcut asks for the first instance of a pane; one that is on screen answers
+  if bringToFront and not hostAlive(fTargetHost) then begin
+    var shown := shownInstance(aForm);
+    if shown <> aForm then begin
+      frameOf(shown).activate(shown);
+      var owner := GetParentForm(shown);
+      if (owner <> nil) and not owner.Active then owner.ShowOnTop;
+      if shown.CanFocus then shown.SetFocus;
+      exit;
+    end;
+  end;
   var side := descriptorOf(aForm.Name).side;
   var frame := frameOf(aForm);
   if frame = nil then begin
