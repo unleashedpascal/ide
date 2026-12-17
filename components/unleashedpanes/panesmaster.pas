@@ -108,6 +108,7 @@ type
     fPending: TFPList;
     fGroupFrame: TPaneFrame;
     fPendingDesigner: boolean;
+    fStyling: boolean;
     fMainBounds: TRect;
     fMainMaximized: boolean;
     fHaveMainBounds: boolean;
@@ -1125,9 +1126,15 @@ procedure TPanesDockMaster.styleWindows;
   end;
 
 begin
-  for var i := 0 to fWindows.Count-1 do begin
-    var notebook := windows(i).notebook;
-    if notebook <> nil then style(windows(i), notebook);
+  // a window put back in its shape stays where it is in the window order
+  fStyling := true;
+  try
+    for var i := 0 to fWindows.Count-1 do begin
+      var notebook := windows(i).notebook;
+      if notebook <> nil then style(windows(i), notebook);
+    end;
+  finally
+    fStyling := false;
   end;
   if (fCenter <> nil) and (fCenter.hostedForm is TSourceEditorWindowInterface) then styleMain(TSourceEditorWindowInterface(fCenter.hostedForm));
 end;
@@ -1664,9 +1671,8 @@ begin
   if editor = nil then exit;
   var window := designerWindowOf(editor.FileName);
   if window <> nil then begin
-    if window.notebook.ActiveEditor = editor then exit;
     result := window.notebook.ActiveEditor;
-    window.ShowOnTop;
+    if not fStyling and not window.Active then window.ShowOnTop;
     exit;
   end;
   // an editor window shows code only
