@@ -234,6 +234,8 @@ type
     // the code of a unit in a designer window opens in the main window or in an editor window
     // that has the unit, and that window comes to the front
     function pickCodeEditor(editor: TSourceEditorInterface): TSourceEditorInterface;
+    // a page about to open in a designer window opens in the main window instead
+    function pickEditorWindow(window: TSourceEditorWindowInterface): TSourceEditorWindowInterface;
   end;
 
   { TPanesDesktopOpt }
@@ -1699,6 +1701,14 @@ begin
   end;
   if result = nil then result := editorInMain(editor);
   if (result <> nil) and (target <> nil) then target.ShowOnTop;
+end;
+
+function TPanesDockMaster.pickEditorWindow(window: TSourceEditorWindowInterface): TSourceEditorWindowInterface;
+begin
+  result := window;
+  var main := mainNotebook;
+  if main = nil then exit;
+  for var i := 0 to fWindows.Count-1 do if windows(i).designer and (windows(i).notebook = window) then exit(main);
 end;
 
 // -- TPanesDesktopOpt ----------------------------------------------------------

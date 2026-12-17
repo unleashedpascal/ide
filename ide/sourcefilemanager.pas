@@ -1028,6 +1028,8 @@ end;
 
 function TFileOpener.ChangeEditorPage: TModalResult;
 // file already open -> change source notebook page
+var
+  CodeEdit: TSourceEditorInterface;
 begin
   //DebugLn(['TFileOpener.ChangeEditorPage file already open ',FNewUnitInfo.Filename,' WindowIndex=',FNewEditorInfo.WindowID,' PageIndex=',FNewEditorInfo.PageIndex]);
   // without a window asked for, the multi window access order picks the
@@ -1036,6 +1038,14 @@ begin
     FNewEditorInfo:=SourceFileManager.GetAvailableUnitEditorInfo(FNewUnitInfo,
       TSourceEditor(FNewEditorInfo.EditorComponent).EditorComponent.LogicalCaretXY);
   SourceEditorManager.SetWindowByIDAndPage(FNewEditorInfo.WindowID, FNewEditorInfo.PageIndex);
+  // the code of a unit goes to an editor that shows code
+  if Assigned(OnPickCodeEditor)
+  and (FFlags*[ofDoNotActivateSourceEditor,ofDoLoadResource]=[]) then
+  begin
+    CodeEdit:=OnPickCodeEditor(FNewEditorInfo.EditorComponent);
+    if (CodeEdit<>nil) and (CodeEdit<>FNewEditorInfo.EditorComponent) then
+      SourceEditorManager.ActiveEditor:=TSourceEditor(CodeEdit);
+  end;
   if ofDoLoadResource in FFlags then
     Result:=OpenResource
   else

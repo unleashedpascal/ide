@@ -11107,7 +11107,11 @@ var
   i: Integer;
 begin
   Result := ActiveSourceWindow;
-  if Result <> nil then exit;
+  if Result <> nil then begin
+    if Assigned(OnPickEditorWindow) then
+      Result := TSourceNotebook(OnPickEditorWindow(Result));
+    exit;
+  end;
   if SourceWindowCount>0 then begin
     for i:=0 to SourceWindowCount-1 do
     begin

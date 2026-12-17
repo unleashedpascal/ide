@@ -449,6 +449,7 @@ begin
   dockMaster.onWindowCreated := @glue.windowCreated;
   OnPickDesignerEditor := @dockMaster.pickDesignerEditor;
   OnPickCodeEditor := @dockMaster.pickCodeEditor;
+  OnPickEditorWindow := @dockMaster.pickEditorWindow;
   paneSettings := loadPaneSettings;
   dockMaster.applySettings(paneSettings.headerShown, paneSettings.padding);
   dockMaster.windowsOnTop := paneSettings.windowsOnTop;

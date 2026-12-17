@@ -631,6 +631,9 @@ type
   // editor of a window that holds the form of the unit already; nil when no
   // window can show it
   TPickDesignerEditor = function(editor: TSourceEditorInterface): TSourceEditorInterface of object;
+  // picks the editor window a new page opens in: the given one, or another
+  // when the given one takes no pages
+  TPickEditorWindow = function(window: TSourceEditorWindowInterface): TSourceEditorWindowInterface of object;
 
   // how every icon is fitted to the surface it sits on, percentages 0..100: on a dark surface
   // the lightness of an icon is remapped into the band from the surface plus MinContrast up to
@@ -652,6 +655,8 @@ var
   OnPickDesignerEditor: TPickDesignerEditor = nil;
   // the same for the code of a unit, when the window of the editor shows forms only
   OnPickCodeEditor: TPickDesignerEditor = nil;
+  // the same for the window of a page that is about to open
+  OnPickEditorWindow: TPickEditorWindow = nil;
   // set by the IDE: rolls a random editor color scheme for the current IDE colors and makes it
   // current; with keepExisting a scheme rolled earlier stays as it is
   OnRollThemeScheme: procedure(keepExisting: boolean) = nil;

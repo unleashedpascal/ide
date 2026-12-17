@@ -6186,6 +6186,7 @@ var
   AForm: TCustomForm;
   AnUnitInfo: TEditableUnitInfo;
   UEntry: TViewUnitsEntry;
+  SrcEdit, CodeEdit: TSourceEditorInterface;
 begin
   if Project1=nil then exit(mrCancel);
   Project1.UpdateIsPartOfProjectFromMainUnit;
@@ -6201,8 +6202,15 @@ begin
         AnUnitInfo := EditableProject1.Units[UEntry.ID];
         if AnUnitInfo.OpenEditorInfoCount > 0 then
         begin
-          SourceEditorManager.ActiveEditor :=
-            TSourceEditor(AnUnitInfo.OpenEditorInfo[0].EditorComponent);
+          SrcEdit := AnUnitInfo.OpenEditorInfo[0].EditorComponent;
+          // the code of a unit goes to an editor that shows code
+          if (not OnlyForms) and Assigned(OnPickCodeEditor) then
+          begin
+            CodeEdit := OnPickCodeEditor(SrcEdit);
+            if CodeEdit <> nil then
+              SrcEdit := CodeEdit;
+          end;
+          SourceEditorManager.ActiveEditor := TSourceEditor(SrcEdit);
         end else
         begin
           if Project1.MainUnitInfo = AnUnitInfo then
