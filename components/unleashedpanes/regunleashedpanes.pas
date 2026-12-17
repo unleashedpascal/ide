@@ -20,7 +20,7 @@ procedure Register;
 implementation
 
 uses
-  Classes, SysUtils, Forms, Controls, Menus, LazFileUtils, IDECommands, IDEWindowIntf, MenuIntf, LazIDEIntf, SrcEditorIntf, ProjectIntf, ProjPackIntf, IDEOptionsIntf, IDEOptEditorIntf, MiniMapManager, PanesLayout, PanesMaster, PanesStrings, PanesConfig, PanesOptionsFrame;
+  Classes, SysUtils, Forms, Controls, Menus, Dialogs, LazFileUtils, IDECommands, IDEWindowIntf, MenuIntf, LazIDEIntf, SrcEditorIntf, ProjectIntf, ProjPackIntf, IDEOptionsIntf, IDEOptEditorIntf, MiniMapManager, PanesLayout, PanesMaster, PanesStrings, PanesConfig, PanesOptionsFrame;
 
 const
   // right behind the Code Minimap page of the editor group
@@ -39,6 +39,8 @@ type
     procedure newPaneWindowClick(Sender: TObject);
     procedure newEditorWindowClick(Sender: TObject);
     procedure newDesignerWindowClick(Sender: TObject);
+    procedure windowRenameClick(Sender: TObject);
+    procedure windowCloseClick(Sender: TObject);
     procedure windowViewShow(Sender: TObject);
     procedure windowCodeMapClick(Sender: TObject);
     procedure windowFormsShow(Sender: TObject);
@@ -265,6 +267,23 @@ begin
   for var i := 0 to parent.Count-1 do if parent[i].Tag = tag then exit(parent[i]);
 end;
 
+// asks for the title with the shown one filled in; an empty answer, or the
+// automatic title left as it is, keeps the title automatic
+procedure TMenuGlue.windowRenameClick(Sender: TObject);
+begin
+  var window := windowOf(Sender);
+  if window = nil then exit;
+  var value := window.Caption;
+  if not InputQuery(MENU_WINDOW, PROMPT_WINDOW_TITLE, value) then exit;
+  window.title := if Trim(value) = window.autoTitle then '' else value;
+end;
+
+procedure TMenuGlue.windowCloseClick(Sender: TObject);
+begin
+  var window := windowOf(Sender);
+  if window <> nil then window.Close;
+end;
+
 procedure TMenuGlue.windowViewShow(Sender: TObject);
 begin
   var window := windowOf(Sender);
@@ -323,13 +342,16 @@ begin
   if editor <> nil then IDETabMaster.ShowDesigner(editor);
 end;
 
-// every extra window gets its own Panes menu: the fixed commands around the
-// pane list, which fills in on every open. An editor window adds View with
-// the code map switch, a designer window the Forms and Frames menus
+// every extra window gets its own Window menu (rename, close) and Panes menu (fixed commands around the pane list, filled on every open);
+// an editor window adds View with the code map switch, a designer window the Forms and Frames menus
 procedure TMenuGlue.windowCreated(Sender: TObject);
 begin
   var window := TDockWindow(Sender);
   var menu := TMainMenu.Create(window);
+  var windowMenu := addItem(window, menu.Items, MENU_WINDOW, nil, TAG_NONE);
+  addItem(window, windowMenu, MENU_RENAME_WINDOW, @windowRenameClick, TAG_NONE);
+  addItem(window, windowMenu, '-', nil, TAG_NONE);
+  addItem(window, windowMenu, MENU_CLOSE_WINDOW, @windowCloseClick, TAG_NONE);
   if (window.center <> nil) and not window.designer then begin
     var view := addItem(window, menu.Items, MENU_VIEW, @windowViewShow, TAG_NONE);
     addItem(window, view, MENU_CODE_MAP, @windowCodeMapClick, TAG_CODE_MAP);

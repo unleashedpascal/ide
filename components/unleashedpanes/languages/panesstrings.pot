@@ -15,6 +15,10 @@ msgctxt "panesstrings.menu_close"
 msgid "Close"
 msgstr ""
 
+#: panesstrings.menu_close_window
+msgid "Close window"
+msgstr ""
+
 #: panesstrings.menu_code_map
 msgid "Code map"
 msgstr ""
@@ -61,6 +65,10 @@ msgctxt "panesstrings.menu_panes"
 msgid "Panes"
 msgstr ""
 
+#: panesstrings.menu_rename_window
+msgid "Rename window..."
+msgstr ""
+
 #: panesstrings.menu_show_headers
 msgctxt "panesstrings.menu_show_headers"
 msgid "Show pane title bars"
@@ -68,6 +76,10 @@ msgstr ""
 
 #: panesstrings.menu_view
 msgid "View"
+msgstr ""
+
+#: panesstrings.menu_window
+msgid "Window"
 msgstr ""
 
 #: panesstrings.menu_windows_on_top
@@ -215,6 +227,10 @@ msgstr ""
 
 #: panesstrings.pane_watches
 msgid "Watches"
+msgstr ""
+
+#: panesstrings.prompt_window_title
+msgid "Title (leave empty for the automatic one)"
 msgstr ""
 
 #: panesstrings.window_designer

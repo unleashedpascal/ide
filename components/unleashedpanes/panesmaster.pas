@@ -55,6 +55,8 @@ type
   TWindowData = record
     bounds: TRect;
     maximized: boolean;
+    // typed in by the user; empty for the automatic one
+    title: string;
     // nil for an empty window
     root: TLayoutNode;
   end;
@@ -82,9 +84,17 @@ type
     fCenter: TPaneCenter;
     fDesigner: boolean;
     fHiddenWithMain: boolean;
+    fTitle: string;
+    procedure setTitle(const value: string);
   public
     constructor CreateNew(AOwner: TComponent; Num: Integer = 0); override;
     procedure createCenter;
+    // Editor or Designer for a window with an editor, otherwise the panes the window shows
+    function autoTitle: string;
+    // shows the title of the user, or the automatic one when there is none
+    procedure refreshCaption;
+    // typed in by the user; empty means the automatic title
+    property title: string read fTitle write setTitle;
     property host: TPaneHost read fHost;
     // hidden by the dock master while the IDE is minimized
     property hiddenWithMain: boolean read fHiddenWithMain write fHiddenWithMain;
@@ -374,6 +384,7 @@ function emptyWindow: TWindowData;
 begin
   result.bounds := Rect(0, 0, 0, 0);
   result.maximized := false;
+  result.title := '';
   result.root := nil;
 end;
 
@@ -442,6 +453,41 @@ begin
   if fCenter <> nil then exit;
   fCenter := TPaneCenter.Create(fHost);
   fHost.setCenter(fCenter);
+end;
+
+function TDockWindow.autoTitle: string;
+const
+  MAX_NAMES = 3;
+begin
+  if fCenter <> nil then exit(if fDesigner then WINDOW_DESIGNER else WINDOW_EDITOR);
+  var names := TStringList.Create;
+  var list := fHost.frames;
+  try
+    for var i := 0 to list.Count-1 do begin
+      var frame := TPaneFrame(list[i]);
+      // a group of panes goes by its own name
+      if frame.title <> '' then names.Add(frame.title) else for var k := 0 to frame.formCount-1 do names.Add(frame.forms[k].Caption);
+    end;
+    if names.Count = 0 then exit(WINDOW_DOCK);
+    result := names[0];
+    for var i := 1 to Min(names.Count, MAX_NAMES)-1 do result += ', '+names[i];
+    if names.Count > MAX_NAMES then result += $' +{names.Count-MAX_NAMES}';
+  finally
+    list.Free;
+    names.Free;
+  end;
+end;
+
+procedure TDockWindow.refreshCaption;
+begin
+  var value := if fTitle <> '' then fTitle else autoTitle;
+  if Caption <> value then Caption := value;
+end;
+
+procedure TDockWindow.setTitle(const value: string);
+begin
+  fTitle := Trim(value);
+  refreshCaption;
 end;
 
 function TDockWindow.notebook: TSourceEditorWindowInterface;
@@ -996,7 +1042,7 @@ end;
 function TPanesDockMaster.createEditorWindow(editor: TCustomForm; designer, defaults: boolean): TDockWindow;
 begin
   result := createWindow(true, designer);
-  result.Caption := if designer then WINDOW_DESIGNER else WINDOW_EDITOR;
+  result.refreshCaption;
   result.Width := EDITOR_WINDOW_WIDTH;
   if designer then result.Height := DESIGNER_WINDOW_HEIGHT;
   editor.RemoveHandlerOnVisibleChanged(@editorVisibleChanged);
@@ -1072,6 +1118,8 @@ begin
     TPaneFrame(fFrames[i]).syncCaption;
     TPaneFrame(fFrames[i]).ensureLayout;
   end;
+  // the automatic title follows the panes as they come and go
+  for var i := 0 to fWindows.Count-1 do windows(i).refreshCaption;
   styleWindows;
 end;
 
@@ -1453,6 +1501,7 @@ function TPanesDockMaster.captureWindow(host: TPaneHost; aForm: TCustomForm): TW
 begin
   result.bounds := restoredBounds(aForm);
   result.maximized := aForm.WindowState = wsMaximized;
+  result.title := if aForm is TDockWindow then TDockWindow(aForm).title else '';
   result.root := captureNode(host.root, 1);
 end;
 
@@ -1560,6 +1609,7 @@ procedure TPanesDockMaster.applyWindow(window: TDockWindow; const data: TWindowD
 begin
   if validBounds(data.bounds) then window.BoundsRect := data.bounds;
   applyTree(window.host, data.root);
+  window.title := data.title;
   window.Show;
   if data.maximized then window.WindowState := wsMaximized;
 end;
@@ -1778,6 +1828,7 @@ procedure loadWindow(cfg: TRttiXMLConfig; const path: string; out data: TWindowD
 begin
   cfg.GetValue(path+'Bounds', data.bounds, Rect(0, 0, 0, 0));
   data.maximized := cfg.GetValue(path+'Maximized', false);
+  data.title := cfg.GetValue(path+'Title', '');
   data.root := loadNode(cfg, path+'Root/');
 end;
 
@@ -1785,6 +1836,7 @@ procedure saveWindow(cfg: TRttiXMLConfig; const path: string; const data: TWindo
 begin
   cfg.SetDeleteValue(path+'Bounds', data.bounds, Rect(0, 0, 0, 0));
   cfg.SetDeleteValue(path+'Maximized', data.maximized, false);
+  cfg.SetDeleteValue(path+'Title', data.title, '');
   saveNode(cfg, path+'Root/', data.root);
 end;
 

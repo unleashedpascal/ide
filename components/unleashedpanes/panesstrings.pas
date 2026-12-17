@@ -41,6 +41,10 @@ resourcestring
   HINT_CLOSE = 'Close';
   HINT_MOVE = 'Move';
   WINDOW_DOCK = 'Empty window';
+  MENU_WINDOW = 'Window';
+  MENU_RENAME_WINDOW = 'Rename window...';
+  MENU_CLOSE_WINDOW = 'Close window';
+  PROMPT_WINDOW_TITLE = 'Title (leave empty for the automatic one)';
   PANE_DEBUG = 'Debug';
   PANE_OBJECT_INSPECTOR = 'Object Inspector';
   PANE_CODE_EXPLORER = 'Code Explorer';
