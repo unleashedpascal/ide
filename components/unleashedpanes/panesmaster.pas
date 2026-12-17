@@ -1281,13 +1281,14 @@ begin
   if bringToFront and not window.Active then window.ShowOnTop;
 end;
 
-// where a call for a pane with copies goes: the instance in the front
-// window, else the form itself when it is docked, else a docked copy
+// where a call for the first instance of a pane with copies goes: the
+// instance in the front window, else the form itself when it is docked, else
+// a docked copy. A call for a copy stays with that copy
 function TPanesDockMaster.shownInstance(aForm: TCustomForm): TCustomForm;
 begin
   result := aForm;
   var descriptor := descriptorOf(aForm.Name);
-  if not (pfCanDuplicate in descriptor.flags) then exit;
+  if not (pfCanDuplicate in descriptor.flags) or isExtraInstance(aForm) then exit;
   var front: TCustomForm := Screen.ActiveCustomForm;
   if front <> nil then front := GetParentForm(front);
   var other: TCustomForm := nil;
@@ -1307,9 +1308,11 @@ end;
 procedure TPanesDockMaster.showPane(aForm: TCustomForm; bringToFront: boolean);
 begin
   // a shortcut asks for the first instance of a pane; one that is on screen answers
-  if bringToFront and not hostAlive(fTargetHost) then begin
+  if not hostAlive(fTargetHost) then begin
     var shown := shownInstance(aForm);
     if shown <> aForm then begin
+      // a pane showing itself on its own stays away while a copy is on screen
+      if not bringToFront then exit;
       frameOf(shown).activate(shown);
       var owner := GetParentForm(shown);
       if (owner <> nil) and not owner.Active then owner.ShowOnTop;
