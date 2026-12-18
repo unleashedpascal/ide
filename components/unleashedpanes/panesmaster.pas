@@ -89,7 +89,7 @@ type
   public
     constructor CreateNew(AOwner: TComponent; Num: Integer = 0); override;
     procedure createCenter;
-    // Editor or Designer for a window with an editor, otherwise the panes the window shows
+    // the form of a designer window or the file of an editor window, otherwise the panes the window shows
     function autoTitle: string;
     // shows the title of the user, or the automatic one when there is none
     procedure refreshCaption;
@@ -459,7 +459,19 @@ function TDockWindow.autoTitle: string;
 const
   MAX_NAMES = 3;
 begin
-  if fCenter <> nil then exit(if fDesigner then WINDOW_DESIGNER else WINDOW_EDITOR);
+  if fCenter <> nil then begin
+    result := if fDesigner then WINDOW_DESIGNER else WINDOW_EDITOR;
+    var book := notebook;
+    var editor := if book <> nil then book.ActiveEditor else nil;
+    if editor = nil then exit;
+    var subject := ExtractFileName(editor.FileName);
+    if fDesigner then begin
+      var designer := editor.GetDesigner(false);
+      if (designer <> nil) and (designer.LookupRoot <> nil) then subject := designer.LookupRoot.Name;
+    end;
+    if subject <> '' then result += ': '+subject;
+    exit;
+  end;
   var names := TStringList.Create;
   var list := fHost.frames;
   try

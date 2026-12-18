@@ -49,15 +49,15 @@ msgid "Move right"
 msgstr ""
 
 #: panesstrings.menu_new_designer_window
-msgid "New designer window"
+msgid "New Form Designer window"
 msgstr ""
 
 #: panesstrings.menu_new_editor_window
-msgid "New editor window"
+msgid "New Source Editor window"
 msgstr ""
 
 #: panesstrings.menu_new_pane_window
-msgid "New empty window"
+msgid "New Custom window"
 msgstr ""
 
 #: panesstrings.menu_panes
@@ -234,14 +234,14 @@ msgid "Title (leave empty for the automatic one)"
 msgstr ""
 
 #: panesstrings.window_designer
-msgid "Designer"
+msgid "Form Designer"
 msgstr ""
 
 #: panesstrings.window_dock
-msgid "Empty window"
+msgid "Custom window"
 msgstr ""
 
 #: panesstrings.window_editor
-msgid "Editor"
+msgid "Source Editor"
 msgstr ""
 

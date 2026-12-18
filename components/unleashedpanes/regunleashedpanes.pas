@@ -365,9 +365,9 @@ begin
   addItem(window, panes, '-', nil, TAG_NONE);
   addItem(window, panes, MENU_DEBUG, nil, TAG_DEBUG);
   addItem(window, panes, '-', nil, TAG_LIST_END);
-  addItem(window, panes, MENU_NEW_PANE_WINDOW, @newPaneWindowClick, TAG_NONE);
-  addItem(window, panes, MENU_NEW_EDITOR_WINDOW, @newEditorWindowClick, TAG_NONE);
   addItem(window, panes, MENU_NEW_DESIGNER_WINDOW, @newDesignerWindowClick, TAG_DESIGNER);
+  addItem(window, panes, MENU_NEW_EDITOR_WINDOW, @newEditorWindowClick, TAG_NONE);
+  addItem(window, panes, MENU_NEW_PANE_WINDOW, @newPaneWindowClick, TAG_NONE);
   addItem(window, panes, '-', nil, TAG_NONE);
   addItem(window, panes, MENU_SHOW_HEADERS, @headersClick, TAG_HEADERS);
   addItem(window, panes, MENU_WINDOWS_ON_TOP, @onTopClick, TAG_ON_TOP);
@@ -459,9 +459,9 @@ begin
   listSection := RegisterIDEMenuSection(panesMenu, 'itmPanesList');
   debugSection := RegisterIDESubMenu(listSection, 'itmPanesDebug', MENU_DEBUG);
   var windowsSection := RegisterIDEMenuSection(panesMenu, 'itmPanesWindows');
-  RegisterIDEMenuCommand(windowsSection, 'itmPanesNewPaneWindow', MENU_NEW_PANE_WINDOW, @glue.newPaneWindowClick);
-  RegisterIDEMenuCommand(windowsSection, 'itmPanesNewEditorWindow', MENU_NEW_EDITOR_WINDOW, @glue.newEditorWindowClick);
   designerItem := RegisterIDEMenuCommand(windowsSection, 'itmPanesNewDesignerWindow', MENU_NEW_DESIGNER_WINDOW, @glue.newDesignerWindowClick);
+  RegisterIDEMenuCommand(windowsSection, 'itmPanesNewEditorWindow', MENU_NEW_EDITOR_WINDOW, @glue.newEditorWindowClick);
+  RegisterIDEMenuCommand(windowsSection, 'itmPanesNewPaneWindow', MENU_NEW_PANE_WINDOW, @glue.newPaneWindowClick);
   var optionsSection := RegisterIDEMenuSection(panesMenu, 'itmPanesOptions');
   headersItem := RegisterIDEMenuCommand(optionsSection, 'itmPanesHeaders', MENU_SHOW_HEADERS, @glue.headersClick);
   onTopItem := RegisterIDEMenuCommand(optionsSection, 'itmPanesOnTop', MENU_WINDOWS_ON_TOP, @glue.onTopClick);
