@@ -16,7 +16,7 @@ unit PanesMaster;
 interface
 
 uses
-  Classes, SysUtils, Math, Forms, Controls, ComCtrls, Menus, Graphics, LCLType, LCLIntf, LMessages, LazLoggerBase, LazFileUtils, Laz2_XMLCfg, IDEOptionsIntf, IDEWindowIntf, SrcEditorIntf, LazIDEIntf, MiniMapManager, PanesLayout, PanesDrag, PanesStrings;
+  Classes, SysUtils, Math, Forms, Controls, ComCtrls, Menus, Graphics, LCLType, LCLIntf, LMessages, LazLoggerBase, LazFileUtils, Laz2_XMLCfg, IDEOptionsIntf, IDEWindowIntf, IDECommands, SrcEditorIntf, LazIDEIntf, MiniMapManager, PanesLayout, PanesDrag, PanesStrings;
 
 type
   // debug: member of the tabbed Debug pane; canDuplicate: the IDE can make
@@ -1210,12 +1210,17 @@ end;
 
 procedure TPanesDockMaster.keyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
-  if Key <> VK_ESCAPE then exit;
-  if fIdentify then identify := false;
-  if fDrag <> nil then begin
-    cancelDrag;
-    Key := 0;
+  if Key = VK_ESCAPE then begin
+    if fIdentify then identify := false;
+    if fDrag <> nil then begin
+      cancelDrag;
+      Key := 0;
+    end;
+    exit;
   end;
+  // a pane hands its keys to the IDE commands itself; with the focus outside
+  // any pane, as in a window without panes, the window does
+  if (Sender is TControl) and (GetParentForm(TControl(Sender), false) is TDockWindow) then ExecuteIDEShortCut(Sender, Key, Shift, nil);
 end;
 
 // the pane stays where it was; the release that follows finds no drag to finish

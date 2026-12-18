@@ -1,6 +1,10 @@
 msgid ""
 msgstr "Content-Type: text/plain; charset=UTF-8"
 
+#: panesstrings.command_rename_window
+msgid "Rename the active Panes window"
+msgstr ""
+
 #: panesstrings.hint_close
 msgctxt "panesstrings.hint_close"
 msgid "Close"

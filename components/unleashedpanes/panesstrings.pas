@@ -43,6 +43,7 @@ resourcestring
   WINDOW_DOCK = 'Custom window';
   MENU_WINDOW = 'Window';
   MENU_RENAME_WINDOW = 'Rename window...';
+  COMMAND_RENAME_WINDOW = 'Rename the active Panes window';
   MENU_CLOSE_WINDOW = 'Close window';
   PROMPT_WINDOW_TITLE = 'Title (leave empty for the automatic one)';
   PANE_DEBUG = 'Debug';

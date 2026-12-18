@@ -20,7 +20,7 @@ procedure Register;
 implementation
 
 uses
-  Classes, SysUtils, Forms, Controls, Menus, Dialogs, LazFileUtils, IDECommands, IDEWindowIntf, MenuIntf, LazIDEIntf, SrcEditorIntf, ProjectIntf, ProjPackIntf, IDEOptionsIntf, IDEOptEditorIntf, MiniMapManager, PanesLayout, PanesMaster, PanesStrings, PanesConfig, PanesOptionsFrame;
+  Classes, SysUtils, Forms, Controls, Menus, Dialogs, LCLType, LazFileUtils, IDECommands, IDEWindowIntf, MenuIntf, LazIDEIntf, SrcEditorIntf, ProjectIntf, ProjPackIntf, IDEOptionsIntf, IDEOptEditorIntf, MiniMapManager, PanesLayout, PanesMaster, PanesStrings, PanesConfig, PanesOptionsFrame;
 
 const
   // right behind the Code Minimap page of the editor group
@@ -40,6 +40,7 @@ type
     procedure newEditorWindowClick(Sender: TObject);
     procedure newDesignerWindowClick(Sender: TObject);
     procedure windowRenameClick(Sender: TObject);
+    procedure renameActiveWindow(Sender: TObject);
     procedure windowCloseClick(Sender: TObject);
     procedure windowListShow(Sender: TObject);
     procedure windowListClick(Sender: TObject);
@@ -272,13 +273,25 @@ end;
 
 // asks for the title with the shown one filled in; an empty answer, or the
 // automatic title left as it is, keeps the title automatic
-procedure TMenuGlue.windowRenameClick(Sender: TObject);
+procedure renameWindow(window: TDockWindow);
 begin
-  var window := windowOf(Sender);
-  if window = nil then exit;
   var value := window.Caption;
   if not InputQuery(MENU_WINDOW, PROMPT_WINDOW_TITLE, value) then exit;
   window.title := if Trim(value) = window.autoTitle then '' else value;
+end;
+
+procedure TMenuGlue.windowRenameClick(Sender: TObject);
+begin
+  var window := windowOf(Sender);
+  if window <> nil then renameWindow(window);
+end;
+
+// the IDE command; only an extra window has a title to set
+procedure TMenuGlue.renameActiveWindow(Sender: TObject);
+begin
+  var front: TCustomForm := Screen.ActiveCustomForm;
+  if front <> nil then front := GetParentForm(front);
+  if front is TDockWindow then renameWindow(TDockWindow(front));
 end;
 
 // the extra windows in the Window menu of the IDE; items are reused and
@@ -513,6 +526,12 @@ begin
   OnPickDesignerEditor := @dockMaster.pickDesignerEditor;
   OnPickCodeEditor := @dockMaster.pickCodeEditor;
   OnPickEditorWindow := @dockMaster.pickEditorWindow;
+  // Shift+F2, unless the key scheme in use gives that key to another command
+  var renameKey := IDEShortCut(VK_F2, [ssShift]);
+  var taken := IDECommandList.FindCommandsByShortCut(renameKey);
+  if taken.Count > 0 then renameKey := CleanIDEShortCut;
+  taken.Free;
+  RegisterIDECommand(IDECommandList.FindCategoryByName(CommandCategoryViewName), 'PanesRenameWindow', COMMAND_RENAME_WINDOW, renameKey, @glue.renameActiveWindow);
   paneSettings := loadPaneSettings;
   dockMaster.applySettings(paneSettings.headerShown, paneSettings.padding);
   dockMaster.windowsOnTop := paneSettings.windowsOnTop;
