@@ -41,6 +41,8 @@ type
     procedure newDesignerWindowClick(Sender: TObject);
     procedure windowRenameClick(Sender: TObject);
     procedure windowCloseClick(Sender: TObject);
+    procedure windowListShow(Sender: TObject);
+    procedure windowListClick(Sender: TObject);
     procedure windowViewShow(Sender: TObject);
     procedure windowCodeMapClick(Sender: TObject);
     procedure windowFormsShow(Sender: TObject);
@@ -68,6 +70,7 @@ const
 var
   glue: TMenuGlue = nil;
   panesMenu: TIDEMenuSection = nil;
+  windowListSection: TIDEMenuSection = nil;
   listSection: TIDEMenuSection = nil;
   debugSection: TIDEMenuSection = nil;
   identifyItem: TIDEMenuCommand = nil;
@@ -278,6 +281,38 @@ begin
   window.title := if Trim(value) = window.autoTitle then '' else value;
 end;
 
+// the extra windows in the Window menu of the IDE; items are reused and
+// hidden, never removed, because the menu is on its way to the screen
+procedure TMenuGlue.windowListShow(Sender: TObject);
+begin
+  if dockMaster = nil then exit;
+  var last: TCustomForm := nil;
+  for var i := 0 to Screen.CustomFormZOrderCount-1 do begin
+    var form := Screen.CustomFormsZOrdered[i];
+    if (form = dockMaster.mainBar) or (form.Parent <> nil) then continue;
+    last := form;
+    break;
+  end;
+  var used := 0;
+  for var i := 0 to dockMaster.windowCount-1 do begin
+    var window := dockMaster.windows(i);
+    if not window.Visible then continue;
+    if used = windowListSection.Count then RegisterIDEMenuCommand(windowListSection, $'itmPanesWindow{used}', '', @windowListClick);
+    var item := windowListSection[used];
+    item.Caption := window.Caption;
+    item.UserTag := PtrUInt(window);
+    TIDEMenuCommand(item).Checked := window = last;
+    item.Visible := true;
+    inc(used);
+  end;
+  for var i := used to windowListSection.Count-1 do windowListSection[i].Visible := false;
+end;
+
+procedure TMenuGlue.windowListClick(Sender: TObject);
+begin
+  if dockMaster <> nil then dockMaster.ShowForm(TCustomForm(TIDEMenuCommand(Sender).UserTag), true);
+end;
+
 procedure TMenuGlue.windowCloseClick(Sender: TObject);
 begin
   var window := windowOf(Sender);
@@ -454,6 +489,12 @@ begin
   var index := if mnuWindow <> nil then mnuMain.IndexOf(mnuWindow) else -1;
   if index < 0 then mnuMain.AddLast(panesMenu) else mnuMain.Insert(index, panesMenu);
   panesMenu.AddHandlerOnShow(@glue.menuShow);
+  if (mnuWindow <> nil) and (itmWindowLists <> nil) then begin
+    windowListSection := TIDEMenuSection.Create('itmPanesWindowList');
+    windowListSection.ChildrenAsSubMenu := false;
+    mnuWindow.Insert(mnuWindow.IndexOf(itmWindowLists)+1, windowListSection);
+    mnuWindow.AddHandlerOnShow(@glue.windowListShow);
+  end;
   var topSection := RegisterIDEMenuSection(panesMenu, 'itmPanesTop');
   identifyItem := RegisterIDEMenuCommand(topSection, 'itmPanesIdentify', MENU_IDENTIFY, @glue.identifyClick);
   listSection := RegisterIDEMenuSection(panesMenu, 'itmPanesList');

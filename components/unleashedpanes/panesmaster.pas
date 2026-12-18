@@ -1430,6 +1430,7 @@ end;
 procedure TPanesDockMaster.ShowForm(AForm: TCustomForm; BringToFront: boolean);
 begin
   if AForm = fMainBar then showMain
+  else if (AForm is TDockWindow) and BringToFront then AForm.ShowOnTop
   else if AForm is TDockWindow then AForm.Show
   else if AForm is TSourceEditorWindowInterface then showEditor(AForm, BringToFront)
   else showPane(AForm, BringToFront);
@@ -1437,7 +1438,8 @@ end;
 
 function TPanesDockMaster.AddableInWindowMenu(AForm: TCustomForm): boolean;
 begin
-  result := not (AForm is TDockWindow) and AForm.IsVisible;
+  // an extra window stands for everything inside it and has a list of its own
+  result := AForm.IsVisible and not (GetParentForm(AForm) is TDockWindow);
 end;
 
 procedure TPanesDockMaster.AdjustMainIDEWindowHeight(const AIDEWindow: TCustomForm; const AAdjustHeight: Boolean; const ANewHeight: Integer);

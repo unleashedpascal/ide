@@ -1593,6 +1593,13 @@ var
     end;
   end;
 
+  function ListedByHost(aForm: TCustomForm): boolean;
+  // a form inside a window that the dock master lists instead
+  begin
+    Result:=(aForm.Parent<>nil) and (IDEDockMaster<>nil)
+      and not IDEDockMaster.AddableInWindowMenu(aForm);
+  end;
+
 var
   i, EditorIndex, ItemCountProject, ItemCountOther, IconInd: Integer;
   CurMenuItem: TIDEMenuItem;
@@ -1609,8 +1616,10 @@ begin
   WindowsList:=TFPList.Create;
   // add typical IDE windows at the start of the list
   for i := 0 to SourceEditorManager.SourceWindowCount - 1 do
-    WindowsList.Add(SourceEditorManager.SourceWindows[i]);
-  if (ObjectInspector1<>nil) and (ObjectInspector1.Visible) then
+    if not ListedByHost(SourceEditorManager.SourceWindows[i]) then
+      WindowsList.Add(SourceEditorManager.SourceWindows[i]);
+  if (ObjectInspector1<>nil) and (ObjectInspector1.Visible)
+  and not ListedByHost(ObjectInspector1) then
     WindowsList.Add(ObjectInspector1);
   {$IFNDEF MSWindows}
   if MainIDEBar.Parent=nil then
