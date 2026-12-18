@@ -631,6 +631,9 @@ type
   // editor of a window that holds the form of the unit already; nil when no
   // window can show it
   TPickDesignerEditor = function(editor: TSourceEditorInterface): TSourceEditorInterface of object;
+  // true for an editor that shows the code of its unit only, because the
+  // form is shown elsewhere
+  TCodeOnlyEditor = function(editor: TSourceEditorInterface): boolean of object;
   // picks the editor window a new page opens in: the given one, or another
   // when the given one takes no pages
   TPickEditorWindow = function(window: TSourceEditorWindowInterface): TSourceEditorWindowInterface of object;
@@ -657,6 +660,8 @@ var
   OnPickCodeEditor: TPickDesignerEditor = nil;
   // the same for the window of a page that is about to open
   OnPickEditorWindow: TPickEditorWindow = nil;
+  // set by a docking package that shows the form of a unit in another window
+  OnCodeOnlyEditor: TCodeOnlyEditor = nil;
   // set by the IDE: rolls a random editor color scheme for the current IDE colors and makes it
   // current; with keepExisting a scheme rolled earlier stays as it is
   OnRollThemeScheme: procedure(keepExisting: boolean) = nil;

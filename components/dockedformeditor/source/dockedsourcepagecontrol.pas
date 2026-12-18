@@ -287,7 +287,8 @@ end;
 
 procedure TSourcePageControl.InitPage;
 begin
-  ShowTabs := PageCount > 1;
+  ShowTabs := (PageCount > 1)
+    and not (Assigned(OnCodeOnlyEditor) and OnCodeOnlyEditor(FSourceEditor));
   {$IFDEF DEBUGDOCKEDFORMEDITOR} DebugLn('TSourcePageControls.InitPage: ShowTabs[' + ShowTabs.ToString(TUseBoolStrs.True) + ']'); {$ENDIF}
   // The anchors page is always shown, even for components without anchors.
   // Those get a hint instead of the anchor editor.

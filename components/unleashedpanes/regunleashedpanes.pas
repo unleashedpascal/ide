@@ -526,6 +526,7 @@ begin
   OnPickDesignerEditor := @dockMaster.pickDesignerEditor;
   OnPickCodeEditor := @dockMaster.pickCodeEditor;
   OnPickEditorWindow := @dockMaster.pickEditorWindow;
+  OnCodeOnlyEditor := @dockMaster.codeOnlyEditor;
   // Shift+F2, unless the key scheme in use gives that key to another command
   var renameKey := IDEShortCut(VK_F2, [ssShift]);
   var taken := IDECommandList.FindCommandsByShortCut(renameKey);

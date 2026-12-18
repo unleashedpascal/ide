@@ -8531,7 +8531,9 @@ begin
   end else begin
     if not EditorOpts.ShowFileNameInCaption then
       Caption := BaseCaption;
-    FNotebook.ShowTabs := (Manager=nil) or Manager.ShowTabs;
+    // a window that takes no pages of its own shows no page tabs
+    FNotebook.ShowTabs := ((Manager=nil) or Manager.ShowTabs)
+      and not (Assigned(OnPickEditorWindow) and (OnPickEditorWindow(Self)<>Self));
   end;
 end;
 

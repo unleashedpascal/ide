@@ -185,6 +185,7 @@ type
     procedure clearHost(host: TPaneHost; dropExtras: boolean = false);
     procedure windowClose(Sender: TObject; var CloseAction: TCloseAction);
     procedure idle(Sender: TObject; var Done: Boolean);
+    procedure styleWindow(window: TDockWindow; toForm: boolean);
     procedure styleWindows;
     procedure showMain;
     procedure showEditor(aForm: TCustomForm; bringToFront: boolean);
@@ -247,6 +248,8 @@ type
     // the code of a unit in a designer window opens in the main window or in an editor window
     // that has the unit, and that window comes to the front
     function pickCodeEditor(editor: TSourceEditorInterface): TSourceEditorInterface;
+    // the form of the editor's unit is shown elsewhere, so the editor shows code alone
+    function codeOnlyEditor(editor: TSourceEditorInterface): boolean;
     // a page about to open in a designer window opens in the main window instead
     function pickEditorWindow(window: TSourceEditorWindowInterface): TSourceEditorWindowInterface;
   end;
@@ -1151,37 +1154,40 @@ begin
   styleWindows;
 end;
 
+// puts one extra window in its shape; toForm also turns a designer window to its form
+procedure TPanesDockMaster.styleWindow(window: TDockWindow; toForm: boolean);
+begin
+  var notebook := window.notebook;
+  if notebook = nil then exit;
+  for var i := 0 to notebook.ControlCount-1 do begin
+    var control := notebook.Controls[i];
+    if (control is TToolBar) and control.Visible then control.Visible := false;
+    if window.designer and (control is TCustomTabControl) and TCustomTabControl(control).ShowTabs then TCustomTabControl(control).ShowTabs := false;
+  end;
+  var editor := notebook.ActiveEditor;
+  if (editor = nil) or (editor.EditorControl = nil) then exit;
+  // the editor sits in the Code page of the page control the form editor made
+  var code := editor.EditorControl.Parent;
+  if (code = nil) or not (code.Parent is TPageControl) then exit;
+  var pages := TPageControl(code.Parent);
+  // an editor window shows the code only, without the tabs to leave it
+  if not window.designer then begin
+    if pages.ShowTabs then pages.ShowTabs := false;
+    if (code is TTabSheet) and (pages.ActivePage <> code) then pages.ActivePage := TTabSheet(code);
+    exit;
+  end;
+  if pages.TabPosition <> tpTop then pages.TabPosition := tpTop;
+  if (code is TTabSheet) and TTabSheet(code).TabVisible then TTabSheet(code).TabVisible := false;
+  // the form editor shows the form on its own tab change only, which a page
+  // index set from here does not raise, so the switch goes through it
+  if toForm and (pages.PageCount > 1) and (pages.ActivePage = code) and (IDETabMaster <> nil) then IDETabMaster.ShowDesigner(editor);
+end;
+
 // keeps the extra editor windows in their shape: no editor toolbar, in an
 // editor window the code alone, in a designer window no unit tabs and no Code
 // tab, the view tabs on top. The IDE rebuilds these controls as units come
 // and go, so the shape is reapplied on idle
 procedure TPanesDockMaster.styleWindows;
-
-  procedure style(window: TDockWindow; notebook: TSourceEditorWindowInterface);
-  begin
-    for var i := 0 to notebook.ControlCount-1 do begin
-      var control := notebook.Controls[i];
-      if (control is TToolBar) and control.Visible then control.Visible := false;
-      if window.designer and (control is TCustomTabControl) and TCustomTabControl(control).ShowTabs then TCustomTabControl(control).ShowTabs := false;
-    end;
-    var editor := notebook.ActiveEditor;
-    if (editor = nil) or (editor.EditorControl = nil) then exit;
-    // the editor sits in the Code page of the page control the form editor made
-    var code := editor.EditorControl.Parent;
-    if (code = nil) or not (code.Parent is TPageControl) then exit;
-    var pages := TPageControl(code.Parent);
-    // an editor window shows the code only, without the tabs to leave it
-    if not window.designer then begin
-      if pages.ShowTabs then pages.ShowTabs := false;
-      if (code is TTabSheet) and (pages.ActivePage <> code) then pages.ActivePage := TTabSheet(code);
-      exit;
-    end;
-    if pages.TabPosition <> tpTop then pages.TabPosition := tpTop;
-    if (code is TTabSheet) and TTabSheet(code).TabVisible then TTabSheet(code).TabVisible := false;
-    // the form editor shows the form on its own tab change only, which a page
-    // index set from here does not raise, so the switch goes through it
-    if (pages.PageCount > 1) and (pages.ActivePage = code) and (IDETabMaster <> nil) then IDETabMaster.ShowDesigner(editor);
-  end;
 
   // the main window shows a unit as code alone while a designer window holds
   // its form; the form tabs come back once that window is gone
@@ -1207,10 +1213,7 @@ begin
   // a window put back in its shape stays where it is in the window order
   fStyling := true;
   try
-    for var i := 0 to fWindows.Count-1 do begin
-      var notebook := windows(i).notebook;
-      if notebook <> nil then style(windows(i), notebook);
-    end;
+    for var i := 0 to fWindows.Count-1 do styleWindow(windows(i), true);
   finally
     fStyling := false;
   end;
@@ -1771,6 +1774,8 @@ begin
     var page := editorCopyIn(fFrontWindow.notebook, editor);
     if page <> nil then begin
       fFrontWindow.notebook.ActiveEditor := page;
+      // the new page gets the shape of the window before it is painted
+      styleWindow(fFrontWindow, false);
       if not fFrontWindow.Active then fFrontWindow.ShowOnTop;
       exit(page);
     end;
@@ -1799,6 +1804,13 @@ begin
   end;
   if result = nil then result := editorInMain(editor);
   if (result <> nil) and (target <> nil) then target.ShowOnTop;
+end;
+
+function TPanesDockMaster.codeOnlyEditor(editor: TSourceEditorInterface): boolean;
+begin
+  if editor = nil then exit(false);
+  var window := windowOfEditor(editor);
+  result := if window <> nil then not window.designer else designerWindowOf(editor.FileName) <> nil;
 end;
 
 function TPanesDockMaster.pickEditorWindow(window: TSourceEditorWindowInterface): TSourceEditorWindowInterface;
