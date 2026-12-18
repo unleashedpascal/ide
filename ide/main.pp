@@ -6223,7 +6223,12 @@ begin
         begin
           AForm := GetDesignerFormOfSource(AnUnitInfo,true);
           if AForm <> nil then
+          begin
             ShowDesignerForm(AForm);
+            // a form docked in the source editor is shown by the tab master
+            if IDETabMaster <> nil then
+              IDETabMaster.ShowForm(AForm);
+          end;
         end;
       end;  { for }
       if (AnUnitInfo <> nil) and (not OnlyForms) then
