@@ -119,6 +119,8 @@ type
     fGroupFrame: TPaneFrame;
     fPendingDesigner: boolean;
     fStyling: boolean;
+    // the extra window the user is in; nil in the main window
+    fFrontWindow: TDockWindow;
     fMainBounds: TRect;
     fMainMaximized: boolean;
     fHaveMainBounds: boolean;
@@ -148,6 +150,7 @@ type
     procedure keyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure userInput(Sender: TObject; var Msg: TLMessage);
     procedure activeFormChanged(Sender: TObject; Form: TCustomForm);
+    procedure frontLeftAsync(data: PtrInt);
     procedure formAdded(Sender: TObject; Form: TCustomForm);
     procedure appMinimize(Sender: TObject);
     procedure appRestore(Sender: TObject);
@@ -556,11 +559,23 @@ procedure TPanesDockMaster.activeFormChanged(Sender: TObject; Form: TCustomForm)
 begin
   if (Form = nil) or (SourceEditorManagerIntf = nil) then exit;
   var top := GetParentForm(Form);
+  // a command started in an extra window may bring the main window up on
+  // its way, so leaving the window counts once the command is through
+  if top is TDockWindow then fFrontWindow := TDockWindow(top) else Application.QueueAsyncCall(@frontLeftAsync, 0);
   var hosted: TCustomForm := nil;
   if top = fMainBar then hosted := if fCenter <> nil then fCenter.hostedForm else nil
   else if top is TDockWindow then hosted := TDockWindow(top).notebook;
   if not (hosted is TSourceEditorWindowInterface) or (SourceEditorManagerIntf.ActiveSourceWindow = hosted) then exit;
   SourceEditorManagerIntf.ActiveSourceWindow := TSourceEditorWindowInterface(hosted);
+end;
+
+procedure TPanesDockMaster.frontLeftAsync(data: PtrInt);
+begin
+  var top: TCustomForm := Screen.ActiveCustomForm;
+  if top <> nil then top := GetParentForm(top);
+  // a dialog on top leaves the user where the dialog was opened
+  if (top <> nil) and (fsModal in top.FormState) then exit;
+  fFrontWindow := if top is TDockWindow then TDockWindow(top) else nil;
 end;
 
 // a window shown outside the panes, the tool window of a package for one, is
@@ -1039,6 +1054,7 @@ begin
   window.Hide;
   clearHost(window.host, true);
   fWindows.Remove(window);
+  if fFrontWindow = window then fFrontWindow := nil;
   if editor <> nil then begin
     editor.Hide;
     editor.Parent := nil;
@@ -1724,16 +1740,20 @@ begin
   for var i := 0 to fWindows.Count-1 do if windows(i).notebook = notebook then exit(windows(i));
 end;
 
-// the page of the main window that edits the same file, opened as a copy when it has none
+// the page of the window that edits the same file, opened as a copy when it has none
+function editorCopyIn(notebook: TSourceEditorWindowInterface; editor: TSourceEditorInterface): TSourceEditorInterface;
+begin
+  result := editorIn(notebook, editor.FileName);
+  if (result <> nil) or (notebook = nil) then exit;
+  for var i := 0 to SourceEditorManagerIntf.SourceWindowCount-1 do if SourceEditorManagerIntf.SourceWindows[i] = notebook then begin
+    editor.CopyToWindow(i);
+    exit(editorIn(notebook, editor.FileName));
+  end;
+end;
+
 function TPanesDockMaster.editorInMain(editor: TSourceEditorInterface): TSourceEditorInterface;
 begin
-  var main := mainNotebook;
-  result := editorIn(main, editor.FileName);
-  if (result <> nil) or (main = nil) then exit;
-  for var i := 0 to SourceEditorManagerIntf.SourceWindowCount-1 do if SourceEditorManagerIntf.SourceWindows[i] = main then begin
-    editor.CopyToWindow(i);
-    exit(editorIn(main, editor.FileName));
-  end;
+  result := editorCopyIn(mainNotebook, editor);
 end;
 
 function TPanesDockMaster.pickDesignerEditor(editor: TSourceEditorInterface): TSourceEditorInterface;
@@ -1745,6 +1765,15 @@ begin
     result := window.notebook.ActiveEditor;
     if not fStyling and not window.Active then window.ShowOnTop;
     exit;
+  end;
+  // asked for from inside a designer window, the form replaces the one shown there
+  if (fWindows.IndexOf(fFrontWindow) >= 0) and fFrontWindow.designer and (fFrontWindow.notebook <> nil) then begin
+    var page := editorCopyIn(fFrontWindow.notebook, editor);
+    if page <> nil then begin
+      fFrontWindow.notebook.ActiveEditor := page;
+      if not fFrontWindow.Active then fFrontWindow.ShowOnTop;
+      exit(page);
+    end;
   end;
   // an editor window shows code only
   window := windowOfEditor(editor);
