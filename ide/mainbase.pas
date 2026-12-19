@@ -1672,6 +1672,10 @@ begin
     EdList.OwnsObjects := False;
     for i := 0 to SourceEditorManager.SourceEditorCount - 1 do begin
       se := SourceEditorManager.SourceEditors[i];
+      // a window that takes no pages of its own has no tab to switch to
+      if Assigned(OnPickEditorWindow)
+      and (OnPickEditorWindow(se.SourceNotebook)<>se.SourceNotebook) then
+        continue;
       EdList.AddObject(se.PageName+' '+se.FileName+se.Owner.Name, TObject(PtrUInt(i)));
     end;
     EdList.Sorted := True;
