@@ -16,7 +16,7 @@ unit PanesMaster;
 interface
 
 uses
-  Classes, SysUtils, Math, Forms, Controls, ComCtrls, Menus, Graphics, LCLType, LCLIntf, LMessages, LazLoggerBase, LazFileUtils, Laz2_XMLCfg, IDEOptionsIntf, IDEWindowIntf, IDECommands, SrcEditorIntf, LazIDEIntf, MiniMapManager, PanesLayout, PanesDrag, PanesStrings;
+  Classes, SysUtils, Math, Forms, Controls, ComCtrls, Menus, Graphics, LCLType, LCLIntf, LMessages, LazLoggerBase, LazFileUtils, Laz2_XMLCfg, IDEOptionsIntf, IDEWindowIntf, IDECommands, PropEdits, ComponentEditors, SrcEditorIntf, LazIDEIntf, MiniMapManager, PanesLayout, PanesDrag, PanesStrings;
 
 type
   // debug: member of the tabbed Debug pane; canDuplicate: the IDE can make
@@ -151,6 +151,9 @@ type
     procedure userInput(Sender: TObject; var Msg: TLMessage);
     procedure activeFormChanged(Sender: TObject; Form: TCustomForm);
     procedure frontLeftAsync(data: PtrInt);
+    // the panes of a designer window work on its form: the Object Inspector shows it and a
+    // component picked from the list lands on it
+    procedure selectWindowForm(window: TDockWindow);
     procedure formAdded(Sender: TObject; Form: TCustomForm);
     procedure appMinimize(Sender: TObject);
     procedure appRestore(Sender: TObject);
@@ -565,11 +568,21 @@ begin
   // a command started in an extra window may bring the main window up on
   // its way, so leaving the window counts once the command is through
   if top is TDockWindow then fFrontWindow := TDockWindow(top) else Application.QueueAsyncCall(@frontLeftAsync, 0);
+  if top is TDockWindow then selectWindowForm(TDockWindow(top));
   var hosted: TCustomForm := nil;
   if top = fMainBar then hosted := if fCenter <> nil then fCenter.hostedForm else nil
   else if top is TDockWindow then hosted := TDockWindow(top).notebook;
   if not (hosted is TSourceEditorWindowInterface) or (SourceEditorManagerIntf.ActiveSourceWindow = hosted) then exit;
   SourceEditorManagerIntf.ActiveSourceWindow := TSourceEditorWindowInterface(hosted);
+end;
+
+procedure TPanesDockMaster.selectWindowForm(window: TDockWindow);
+begin
+  var book := window.notebook;
+  if not window.designer or (book = nil) or (book.ActiveEditor = nil) or (GlobalDesignHook = nil) then exit;
+  var designer := book.ActiveEditor.GetDesigner(false);
+  if not (designer is TComponentEditorDesigner) or (designer.LookupRoot = nil) or (GlobalDesignHook.LookupRoot = designer.LookupRoot) then exit;
+  TComponentEditorDesigner(designer).SelectOnlyThisComponent(designer.LookupRoot);
 end;
 
 procedure TPanesDockMaster.frontLeftAsync(data: PtrInt);
