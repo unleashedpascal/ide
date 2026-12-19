@@ -264,7 +264,13 @@ end;
 
 procedure TMenuGlue.newEditorWindowClick(Sender: TObject);
 begin
-  runEditorCommand(ecCopyEditorNewWindow);
+  if dockMaster = nil then exit;
+  dockMaster.freshWindow := true;
+  try
+    runEditorCommand(ecCopyEditorNewWindow);
+  finally
+    dockMaster.freshWindow := false;
+  end;
 end;
 
 // a copy of the active editor in a designer window, switched to its form

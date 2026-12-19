@@ -120,6 +120,7 @@ type
     fPending: TFPList;
     fGroupFrame: TPaneFrame;
     fPendingDesigner: boolean;
+    fFreshWindow: boolean;
     fStyling: boolean;
     // the extra window the user is in; nil in the main window
     fFrontWindow: TDockWindow;
@@ -250,6 +251,8 @@ type
     property onWindowActivated: TNotifyEvent read fOnWindowActivated write fOnWindowActivated;
     // the next extra editor window opens as a designer window
     property pendingDesigner: boolean read fPendingDesigner write fPendingDesigner;
+    // the next extra editor window is one the user asked for: it takes no saved place
+    property freshWindow: boolean read fFreshWindow write fFreshWindow;
     // opens the pane in the window, as a copy when it is docked elsewhere and allows one
     procedure placePane(host: TPaneHost; const name: string; side: TDockSide);
     // the designer window whose editor shows the unit of the file; nil when none
@@ -1414,6 +1417,11 @@ begin
   // another editor gets a window of its own, at the place saved for its name
   var saved: TEditorWindowData;
   var restored := takeEditorLayout(aForm.Name, saved);
+  // the place was saved for a window the IDE reopens, which may have been of the other kind
+  if restored and (fPendingDesigner or fFreshWindow) then begin
+    saved.window.root.Free;
+    restored := false;
+  end;
   var designer := fPendingDesigner or (restored and saved.designer);
   fPendingDesigner := false;
   var window := createEditorWindow(aForm, designer, not restored);
@@ -1626,6 +1634,12 @@ begin
       SetLength(result.windows, Length(result.windows)+1);
       result.windows[High(result.windows)] := captureWindow(window.host, window);
     end;
+  end;
+  // the place of an editor window that did not open in this run stays saved
+  for var i := 0 to High(fEditorLayouts) do begin
+    SetLength(result.editors, Length(result.editors)+1);
+    result.editors[High(result.editors)] := fEditorLayouts[i];
+    result.editors[High(result.editors)].window := cloneWindow(fEditorLayouts[i].window);
   end;
 end;
 
