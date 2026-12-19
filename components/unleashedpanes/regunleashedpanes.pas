@@ -46,6 +46,7 @@ type
     procedure windowListClick(Sender: TObject);
     procedure windowViewShow(Sender: TObject);
     procedure windowCodeMapClick(Sender: TObject);
+    procedure windowActivated(Sender: TObject);
     procedure windowFormsShow(Sender: TObject);
     procedure windowFormClick(Sender: TObject);
     procedure windowCreated(Sender: TObject);
@@ -347,6 +348,30 @@ begin
   mapManager.setWindowShown(window.notebook, not mapManager.windowShown(window.notebook));
 end;
 
+function designUnitCount(frames: boolean): integer;
+begin
+  result := 0;
+  if (LazarusIDE = nil) or (LazarusIDE.ActiveProject = nil) then exit;
+  var wanted: set of TPFComponentBaseClass := if frames then [pfcbcFrame] else [pfcbcForm, pfcbcCustomForm];
+  var project := LazarusIDE.ActiveProject;
+  for var i := 0 to project.FileCount-1 do if project.Files[i].IsPartOfProject and (project.Files[i].GetResourceBaseClass in wanted) then inc(result);
+end;
+
+// a menu on the menu bar cannot be filled before it opens, so one with nothing to list is disabled
+procedure refreshDesignMenus(window: TDockWindow);
+begin
+  if not window.designer or (window.Menu = nil) then exit;
+  for var i := 0 to window.Menu.Items.Count-1 do begin
+    var top := window.Menu.Items[i];
+    if (top.Tag = TAG_FORMS) or (top.Tag = TAG_FRAMES) then top.Enabled := designUnitCount(top.Tag = TAG_FRAMES) > 0;
+  end;
+end;
+
+procedure TMenuGlue.windowActivated(Sender: TObject);
+begin
+  refreshDesignMenus(TDockWindow(Sender));
+end;
+
 // the Forms and Frames menus list the units of the project that design one;
 // the items are reused and the surplus hidden, a rebuild while the menu opens
 // leaves paint garbage
@@ -421,6 +446,7 @@ begin
   addItem(window, panes, MENU_WINDOWS_ON_TOP, @onTopClick, TAG_ON_TOP);
   windowPanesShow(panes);
   window.Menu := menu;
+  refreshDesignMenus(window);
 end;
 
 // adds the panes registered since the last open and syncs the marks; the
@@ -523,6 +549,7 @@ begin
   hideMovedViewItems;
   if dockMaster = nil then exit;
   dockMaster.onWindowCreated := @glue.windowCreated;
+  dockMaster.onWindowActivated := @glue.windowActivated;
   OnPickDesignerEditor := @dockMaster.pickDesignerEditor;
   OnPickCodeEditor := @dockMaster.pickCodeEditor;
   OnPickEditorWindow := @dockMaster.pickEditorWindow;

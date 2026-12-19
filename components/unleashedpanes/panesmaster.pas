@@ -127,6 +127,7 @@ type
     fMainBoundsApplied: boolean;
     fTargetHost: TPaneHost;
     fOnWindowCreated: TNotifyEvent;
+    fOnWindowActivated: TNotifyEvent;
     fDrag: TDragSession;
     fIdentify: boolean;
     fWindowsOnTop: boolean;
@@ -239,6 +240,7 @@ type
     // window that receives the next pane opened from its own menu; nil means the defaults
     property targetHost: TPaneHost read fTargetHost write fTargetHost;
     property onWindowCreated: TNotifyEvent read fOnWindowCreated write fOnWindowCreated;
+    property onWindowActivated: TNotifyEvent read fOnWindowActivated write fOnWindowActivated;
     // the next extra editor window opens as a designer window
     property pendingDesigner: boolean read fPendingDesigner write fPendingDesigner;
     // opens the pane in the window, as a copy when it is docked elsewhere and allows one
@@ -568,7 +570,10 @@ begin
   // a command started in an extra window may bring the main window up on
   // its way, so leaving the window counts once the command is through
   if top is TDockWindow then fFrontWindow := TDockWindow(top) else Application.QueueAsyncCall(@frontLeftAsync, 0);
-  if top is TDockWindow then selectWindowForm(TDockWindow(top));
+  if top is TDockWindow then begin
+    selectWindowForm(TDockWindow(top));
+    if Assigned(fOnWindowActivated) then fOnWindowActivated(top);
+  end;
   var hosted: TCustomForm := nil;
   if top = fMainBar then hosted := if fCenter <> nil then fCenter.hostedForm else nil
   else if top is TDockWindow then hosted := TDockWindow(top).notebook;
