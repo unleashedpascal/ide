@@ -42,6 +42,8 @@ type
     procedure windowRenameClick(Sender: TObject);
     procedure renameActiveWindow(Sender: TObject);
     procedure windowCloseClick(Sender: TObject);
+    procedure windowDeleteClick(Sender: TObject);
+    procedure customWindowClick(Sender: TObject);
     procedure windowListShow(Sender: TObject);
     procedure windowListClick(Sender: TObject);
     procedure windowViewShow(Sender: TObject);
@@ -73,6 +75,7 @@ var
   glue: TMenuGlue = nil;
   panesMenu: TIDEMenuSection = nil;
   windowListSection: TIDEMenuSection = nil;
+  customSection: TIDEMenuSection = nil;
   listSection: TIDEMenuSection = nil;
   debugSection: TIDEMenuSection = nil;
   identifyItem: TIDEMenuCommand = nil;
@@ -165,10 +168,36 @@ begin
   end;
 end;
 
+// the custom windows, shown or closed, under their titles; reused and hidden like the pane list
+procedure refreshCustomWindows;
+begin
+  var used := 0;
+  for var i := 0 to dockMaster.windowCount-1 do begin
+    var window := dockMaster.windows(i);
+    if window.center <> nil then continue;
+    if used = customSection.Count then RegisterIDEMenuCommand(customSection, $'itmPanesCustomWindow{used}', '', @glue.customWindowClick);
+    var item := customSection[used];
+    item.Caption := window.Caption;
+    item.UserTag := PtrUInt(window);
+    TIDEMenuCommand(item).Checked := window.Visible;
+    item.Visible := true;
+    inc(used);
+  end;
+  for var i := used to customSection.Count-1 do customSection[i].Visible := false;
+end;
+
+procedure TMenuGlue.customWindowClick(Sender: TObject);
+begin
+  if dockMaster = nil then exit;
+  var window := TDockWindow(TIDEMenuCommand(Sender).UserTag);
+  if window.Visible then window.Close else dockMaster.ShowForm(window, true);
+end;
+
 procedure TMenuGlue.menuShow(Sender: TObject);
 begin
   buildList;
   if dockMaster = nil then exit;
+  refreshCustomWindows;
   refreshChecks(dockMaster.mainBar);
   identifyItem.Checked := dockMaster.identify;
   headersItem.Checked := paneSettings.headerShown;
@@ -327,6 +356,12 @@ begin
   if dockMaster <> nil then dockMaster.ShowForm(TCustomForm(TIDEMenuCommand(Sender).UserTag), true);
 end;
 
+procedure TMenuGlue.windowDeleteClick(Sender: TObject);
+begin
+  var window := windowOf(Sender);
+  if (window <> nil) and (dockMaster <> nil) then dockMaster.deleteWindow(window);
+end;
+
 procedure TMenuGlue.windowCloseClick(Sender: TObject);
 begin
   var window := windowOf(Sender);
@@ -425,6 +460,7 @@ begin
   addItem(window, windowMenu, MENU_RENAME_WINDOW, @windowRenameClick, TAG_NONE);
   addItem(window, windowMenu, '-', nil, TAG_NONE);
   addItem(window, windowMenu, MENU_CLOSE_WINDOW, @windowCloseClick, TAG_NONE);
+  if window.center = nil then addItem(window, windowMenu, MENU_DELETE_WINDOW, @windowDeleteClick, TAG_NONE);
   if (window.center <> nil) and not window.designer then begin
     var view := addItem(window, menu.Items, MENU_VIEW, @windowViewShow, TAG_NONE);
     addItem(window, view, MENU_CODE_MAP, @windowCodeMapClick, TAG_CODE_MAP);
@@ -542,6 +578,7 @@ begin
   designerItem := RegisterIDEMenuCommand(windowsSection, 'itmPanesNewDesignerWindow', MENU_NEW_DESIGNER_WINDOW, @glue.newDesignerWindowClick);
   RegisterIDEMenuCommand(windowsSection, 'itmPanesNewEditorWindow', MENU_NEW_EDITOR_WINDOW, @glue.newEditorWindowClick);
   RegisterIDEMenuCommand(windowsSection, 'itmPanesNewPaneWindow', MENU_NEW_PANE_WINDOW, @glue.newPaneWindowClick);
+  customSection := RegisterIDEMenuSection(panesMenu, 'itmPanesCustomWindows');
   var optionsSection := RegisterIDEMenuSection(panesMenu, 'itmPanesOptions');
   headersItem := RegisterIDEMenuCommand(optionsSection, 'itmPanesHeaders', MENU_SHOW_HEADERS, @glue.headersClick);
   onTopItem := RegisterIDEMenuCommand(optionsSection, 'itmPanesOnTop', MENU_WINDOWS_ON_TOP, @glue.onTopClick);

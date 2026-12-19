@@ -45,6 +45,7 @@ resourcestring
   MENU_RENAME_WINDOW = 'Rename window...';
   COMMAND_RENAME_WINDOW = 'Rename the active Panes window';
   MENU_CLOSE_WINDOW = 'Close window';
+  MENU_DELETE_WINDOW = 'Delete window';
   PROMPT_WINDOW_TITLE = 'Title (leave empty for the automatic one)';
   PANE_DEBUG = 'Debug';
   PANE_OBJECT_INSPECTOR = 'Object Inspector';

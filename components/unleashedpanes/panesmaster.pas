@@ -55,6 +55,8 @@ type
   TWindowData = record
     bounds: TRect;
     maximized: boolean;
+    // a custom window closed by the user, kept with its panes
+    hidden: boolean;
     // typed in by the user; empty for the automatic one
     title: string;
     // nil for an empty window
@@ -121,6 +123,9 @@ type
     fStyling: boolean;
     // the extra window the user is in; nil in the main window
     fFrontWindow: TDockWindow;
+    // the window on its way out for good, and the shutdown that takes all of them
+    fDiscard: TDockWindow;
+    fClosingAll: boolean;
     fMainBounds: TRect;
     fMainMaximized: boolean;
     fHaveMainBounds: boolean;
@@ -239,6 +244,8 @@ type
     procedure applySettings(headerShown: boolean; padding: integer);
     // window that receives the next pane opened from its own menu; nil means the defaults
     property targetHost: TPaneHost read fTargetHost write fTargetHost;
+    // closes the window for good; closing a custom window with panes only hides it
+    procedure deleteWindow(window: TDockWindow);
     property onWindowCreated: TNotifyEvent read fOnWindowCreated write fOnWindowCreated;
     property onWindowActivated: TNotifyEvent read fOnWindowActivated write fOnWindowActivated;
     // the next extra editor window opens as a designer window
@@ -395,6 +402,7 @@ function emptyWindow: TWindowData;
 begin
   result.bounds := Rect(0, 0, 0, 0);
   result.maximized := false;
+  result.hidden := false;
   result.title := '';
   result.root := nil;
 end;
@@ -868,7 +876,7 @@ function TPanesDockMaster.aliveHosts: TFPList;
 begin
   result := TFPList.Create;
   if fMainHost <> nil then result.Add(fMainHost);
-  for var i := 0 to fWindows.Count-1 do result.Add(windows(i).host);
+  for var i := 0 to fWindows.Count-1 do if windows(i).Visible then result.Add(windows(i).host);
 end;
 
 procedure TPanesDockMaster.beginDrag(frame: TPaneFrame; aForm: TCustomForm);
@@ -903,8 +911,8 @@ function TPanesDockMaster.hostAt(const screenPos: TPoint): TPaneHost;
 begin
   result := nil;
   var active := Screen.ActiveCustomForm;
-  for var i := 0 to fWindows.Count-1 do if windowRect(windows(i)).Contains(screenPos) and (windows(i) = active) then exit(windows(i).host);
-  for var i := 0 to fWindows.Count-1 do if windowRect(windows(i)).Contains(screenPos) then exit(windows(i).host);
+  for var i := 0 to fWindows.Count-1 do if windows(i).Visible and windowRect(windows(i)).Contains(screenPos) and (windows(i) = active) then exit(windows(i).host);
+  for var i := 0 to fWindows.Count-1 do if windows(i).Visible and windowRect(windows(i)).Contains(screenPos) then exit(windows(i).host);
   if (fMainHost <> nil) and windowRect(fMainBar).Contains(screenPos) then result := fMainHost;
 end;
 
@@ -1062,9 +1070,31 @@ begin
   end;
 end;
 
+function hasPanes(window: TDockWindow): boolean;
+begin
+  var list := window.host.frames;
+  result := list.Count > 0;
+  list.Free;
+end;
+
+procedure TPanesDockMaster.deleteWindow(window: TDockWindow);
+begin
+  fDiscard := window;
+  try
+    window.Close;
+  finally
+    fDiscard := nil;
+  end;
+end;
+
 procedure TPanesDockMaster.windowClose(Sender: TObject; var CloseAction: TCloseAction);
 begin
   var window := TDockWindow(Sender);
+  // a custom window keeps its panes for the next time it is asked for
+  if (window.center = nil) and (window <> fDiscard) and not fClosingAll and hasPanes(window) then begin
+    CloseAction := caHide;
+    exit;
+  end;
   // the editor of an editor window closes on its own terms
   var editor := if window.center <> nil then window.center.hostedForm else nil;
   if (editor <> nil) and not editor.CloseQuery then begin
@@ -1169,6 +1199,8 @@ begin
   end;
   // the automatic title follows the panes as they come and go
   for var i := 0 to fWindows.Count-1 do windows(i).refreshCaption;
+  // a hidden window whose panes all went elsewhere has nothing left to keep
+  for var i := fWindows.Count-1 downto 0 do if not windows(i).Visible and (windows(i).center = nil) and not hasPanes(windows(i)) then deleteWindow(windows(i));
   styleWindows;
 end;
 
@@ -1454,6 +1486,8 @@ begin
   frame.activate(aForm);
   var window := GetParentForm(frame);
   if window = nil then exit;
+  // only a pane asked for by the user reopens the window that was closed around it
+  if not window.Visible and not bringToFront and (window is TDockWindow) then exit;
   if not window.Visible then window.Show;
   if bringToFront and not window.Active then window.ShowOnTop;
 end;
@@ -1493,7 +1527,12 @@ end;
 
 procedure TPanesDockMaster.CloseAll;
 begin
-  while fWindows.Count > 0 do windows(fWindows.Count-1).Close;
+  fClosingAll := true;
+  try
+    while fWindows.Count > 0 do windows(fWindows.Count-1).Close;
+  finally
+    fClosingAll := false;
+  end;
   inherited CloseAll;
 end;
 
@@ -1557,6 +1596,7 @@ function TPanesDockMaster.captureWindow(host: TPaneHost; aForm: TCustomForm): TW
 begin
   result.bounds := restoredBounds(aForm);
   result.maximized := aForm.WindowState = wsMaximized;
+  result.hidden := (aForm is TDockWindow) and not aForm.Visible;
   result.title := if aForm is TDockWindow then TDockWindow(aForm).title else '';
   result.root := captureNode(host.root, 1);
 end;
@@ -1666,7 +1706,7 @@ begin
   if validBounds(data.bounds) then window.BoundsRect := data.bounds;
   applyTree(window.host, data.root);
   window.title := data.title;
-  window.Show;
+  if not data.hidden then window.Show;
   if data.maximized then window.WindowState := wsMaximized;
 end;
 
@@ -1906,6 +1946,7 @@ procedure loadWindow(cfg: TRttiXMLConfig; const path: string; out data: TWindowD
 begin
   cfg.GetValue(path+'Bounds', data.bounds, Rect(0, 0, 0, 0));
   data.maximized := cfg.GetValue(path+'Maximized', false);
+  data.hidden := cfg.GetValue(path+'Hidden', false);
   data.title := cfg.GetValue(path+'Title', '');
   data.root := loadNode(cfg, path+'Root/');
 end;
@@ -1914,6 +1955,7 @@ procedure saveWindow(cfg: TRttiXMLConfig; const path: string; const data: TWindo
 begin
   cfg.SetDeleteValue(path+'Bounds', data.bounds, Rect(0, 0, 0, 0));
   cfg.SetDeleteValue(path+'Maximized', data.maximized, false);
+  cfg.SetDeleteValue(path+'Hidden', data.hidden, false);
   cfg.SetDeleteValue(path+'Title', data.title, '');
   saveNode(cfg, path+'Root/', data.root);
 end;

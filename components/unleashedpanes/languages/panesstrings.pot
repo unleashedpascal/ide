@@ -32,6 +32,10 @@ msgctxt "panesstrings.menu_debug"
 msgid "Debug"
 msgstr ""
 
+#: panesstrings.menu_delete_window
+msgid "Delete window"
+msgstr ""
+
 #: panesstrings.menu_forms
 msgid "Forms"
 msgstr ""
