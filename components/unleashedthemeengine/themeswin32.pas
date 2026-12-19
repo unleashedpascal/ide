@@ -1412,7 +1412,10 @@ begin
       if cls = '#32768' then SetWindowSubclass(wnd, @menuPopupProc, SUB_MENUPOPUP, 0)
       // the arrows a tab control adds once its tabs overflow are made by
       // comctl32 itself, out of reach of the import hook on the executable
-      else if (cls = 'msctls_updown32') and (ownCreations = 0) and (foreignCreations = 0) then subclassWindow(wnd, nil);
+      // a window of another module, like a common dialog, joins the paint
+      // stack the same way: a paint it takes from the message queue into an
+      // off-screen buffer would otherwise pass for one of the IDE
+      else if (ownCreations = 0) and (foreignCreations = 0) and ((cls = 'msctls_updown32') or not isTagged(wnd)) then subclassWindow(wnd, nil);
     end;
   end;
   result := CallNextHookEx(callWndHook, code, wParam, lParam);
