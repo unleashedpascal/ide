@@ -1227,10 +1227,12 @@ begin
     exit;
   end;
   if pages.TabPosition <> tpTop then pages.TabPosition := tpTop;
-  if (code is TTabSheet) and TTabSheet(code).TabVisible then TTabSheet(code).TabVisible := false;
+  // hiding the tab of the active page moves the page control to the form page on its own
+  var codeShown := (code is TTabSheet) and TTabSheet(code).TabVisible;
+  if codeShown then TTabSheet(code).TabVisible := false;
   // the form editor shows the form on its own tab change only, which a page
   // index set from here does not raise, so the switch goes through it
-  if toForm and (pages.PageCount > 1) and (pages.ActivePage = code) and (IDETabMaster <> nil) then IDETabMaster.ShowDesigner(editor);
+  if toForm and (pages.PageCount > 1) and (codeShown or (pages.ActivePage = code)) and (IDETabMaster <> nil) then IDETabMaster.ShowDesigner(editor);
 end;
 
 // keeps the extra editor windows in their shape: no editor toolbar, in an
