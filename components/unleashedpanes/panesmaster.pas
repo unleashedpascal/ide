@@ -220,6 +220,7 @@ type
     procedure MakeIDEWindowDockSite(AForm: TCustomForm; ASides: TDockSides = [alBottom]); override;
     procedure ShowForm(AForm: TCustomForm; BringToFront: boolean); override;
     function AddableInWindowMenu(AForm: TCustomForm): boolean; override;
+    function CenterableInWindowMenu(AForm: TCustomForm): boolean; override;
     procedure AdjustMainIDEWindowHeight(const AIDEWindow: TCustomForm; const AAdjustHeight: Boolean; const ANewHeight: Integer); override;
     procedure CloseAll; override;
     procedure ResetSplitters; override;
@@ -1526,6 +1527,11 @@ function TPanesDockMaster.AddableInWindowMenu(AForm: TCustomForm): boolean;
 begin
   // an extra window stands for everything inside it and has a list of its own
   result := AForm.IsVisible and not (GetParentForm(AForm) is TDockWindow);
+end;
+
+function TPanesDockMaster.CenterableInWindowMenu(AForm: TCustomForm): boolean;
+begin
+  result := (AForm is TDockWindow) and AForm.Visible;
 end;
 
 procedure TPanesDockMaster.AdjustMainIDEWindowHeight(const AIDEWindow: TCustomForm; const AAdjustHeight: Boolean; const ANewHeight: Integer);

@@ -691,7 +691,12 @@ begin
     exit;
   end;
 
+  // forms can share a caption, so the form of the item goes first
   i:=Screen.CustomFormCount-1;
+  while (i>=0) and (Screen.CustomForms[i]<>Form) do
+    dec(i);
+  if i<0 then
+    i:=Screen.CustomFormCount-1;
   while (i>=0) do begin
     Form:=Screen.CustomForms[i];
     if FormMatchesCmd(Form, Sender as TIDEMenuCommand) then
@@ -1655,6 +1660,18 @@ begin
     InitMenuItem(CurMenuItem, AForm, IconInd);
     CurMenuItem.OnClick := @mnuCenterWindowItemClick;
   end;
+  // the windows of the dock master can get lost too
+  if IDEDockMaster<>nil then
+    for i := 0 to Screen.CustomFormCount-1 do
+    begin
+      AForm := Screen.CustomForms[i];
+      if (WindowsList.IndexOf(AForm)>=0)
+      or not IDEDockMaster.CenterableInWindowMenu(AForm) then
+        continue;
+      CurMenuItem := GetMenuItem(WindowsList.Count+i, itmCenterWindowLists);
+      InitMenuItem(CurMenuItem, AForm, GetIconIndex(AForm));
+      CurMenuItem.OnClick := @mnuCenterWindowItemClick;
+    end;
   //create source page menuitems
   itmTabListProject.Visible := False;
   itmTabListOther.Visible := False;
