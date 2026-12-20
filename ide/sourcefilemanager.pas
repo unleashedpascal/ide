@@ -58,7 +58,7 @@ uses
   // IdePackager
   IdePackagerStrConsts, PackageDefs, PackageSystem, BasePkgManager,
   // IdeProject
-  IdeProjectStrConsts, Project, ProjectDefs, BuildManager,
+  IdeProjectStrConsts, Project, ProjectDefs, BuildManager, W32Manifest,
   // Converter
   ConvCodeTool,
   // IDE
@@ -4112,6 +4112,8 @@ function InitNewProject(ProjectDesc: TProjectDescriptor): TModalResult;
 var
   i:integer;
   HandlerResult: TModalResult;
+  GraphicApp, UseManifest: Boolean;
+  DpiAware: TXPManifestDpiAware;
 begin
   try
     Project1.BeginUpdate(true);
@@ -4119,7 +4121,19 @@ begin
       if Project1.CompilerOptions.CompilerPath='' then
         Project1.CompilerOptions.CompilerPath:=DefaultCompilerPath;
       if pfUseDefaultCompilerOptions in Project1.Flags then begin
+        // the template decides whether the program has a window: the default
+        // options, saved from any kind of project, must not turn a GUI
+        // application into a console one or back
+        GraphicApp:=Project1.CompilerOptions.Win32GraphicApp;
+        UseManifest:=Project1.ProjResources.XPManifest.UseManifest;
+        DpiAware:=Project1.ProjResources.XPManifest.DpiAware;
         MainIDE.DoMergeDefaultProjectOptions;
+        for i:=0 to Project1.BuildModes.Count-1 do
+          Project1.BuildModes[i].CompilerOptions.Win32GraphicApp:=GraphicApp;
+        // a DPI setting that comes with a manifest in the defaults stays
+        if not Project1.ProjResources.XPManifest.UseManifest then
+          Project1.ProjResources.XPManifest.DpiAware:=DpiAware;
+        Project1.ProjResources.XPManifest.UseManifest:=UseManifest;
         Project1.Flags:=Project1.Flags-[pfUseDefaultCompilerOptions];
       end;
       Project1.AutoAddOutputDirToIncPath;
