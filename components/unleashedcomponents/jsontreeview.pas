@@ -16,7 +16,7 @@ unit JsonTreeView;
 interface
 
 uses
-  Classes, SysUtils, Controls, ComCtrls, fpjson, jsonparser;
+  Classes, SysUtils, Controls, StdCtrls, ComCtrls, fpjson, jsonparser;
 
 type
   TJsonNodeKind = (jkNull, jkBoolean, jkNumber, jkString, jkArray, jkObject);
@@ -80,6 +80,7 @@ type
     property ObjectImageIndex: integer index 5 read getImageIndex write setImageIndex default -1;
     // replaces the text of a node
     property OnFormatNode: TJsonFormatEvent read FOnFormatNode write FOnFormatNode;
+    property ScrollBars default ssAutoBoth;
   end;
 
 implementation
@@ -92,6 +93,7 @@ begin
   FExpandDepth := 1;
   for var k := low(TJsonNodeKind) to high(TJsonNodeKind) do FImageIndexes[k] := -1;
   ReadOnly := true;
+  ScrollBars := ssAutoBoth;
 end;
 
 destructor TJsonTreeView.Destroy;

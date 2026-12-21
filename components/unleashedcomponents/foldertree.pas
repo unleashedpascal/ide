@@ -16,7 +16,7 @@ unit FolderTree;
 interface
 
 uses
-  Classes, SysUtils, Types, Controls, Graphics, ComCtrls, ControlPaint;
+  Classes, SysUtils, Types, Controls, Graphics, StdCtrls, ComCtrls, ControlPaint;
 
 type
   TFolderEvent = procedure(Sender: TObject; const path: string) of object;
@@ -96,7 +96,7 @@ type
     property PopupMenu;
     property ReadOnly default true;
     property RowSelect;
-    property ScrollBars;
+    property ScrollBars default ssAutoBoth;
     property ShowButtons;
     property ShowHint;
     property ShowLines;
@@ -138,6 +138,7 @@ begin
   FFileColor := clDefault;
   ReadOnly := true;
   TabStop := true;
+  ScrollBars := ssAutoBoth;
   Options := Options+[tvoReadOnly, tvoRowSelect]-[tvoAllowMultiselect];
   OnAdvancedCustomDrawItem := @AdvancedCustomDrawItem;
   with GetControlClassDefaultSize do SetInitialBounds(0, 0, cx, cy);
