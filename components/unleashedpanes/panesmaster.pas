@@ -633,6 +633,7 @@ end;
 // minimizes, but the system leaves the owned windows on screen
 procedure TPanesDockMaster.appMinimize(Sender: TObject);
 begin
+  if not fWindowsOnTop then exit;
   for var i := 0 to fWindows.Count-1 do begin
     var window := windows(i);
     window.hiddenWithMain := window.HandleAllocated and IsWindowVisible(window.Handle);
@@ -1332,8 +1333,9 @@ begin
     window.ShowInTaskBar := stDefault;
     window.PopupParent := fMainBar;
   end else begin
-    window.PopupMode := pmNone;
+    // in this order: the window rebuilt without an owner needs the button already
     window.ShowInTaskBar := stAlways;
+    window.PopupMode := pmNone;
   end;
 end;
 
