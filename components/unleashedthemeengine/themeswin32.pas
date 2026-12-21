@@ -1256,6 +1256,8 @@ begin
   opts.crText := COLORREF(themeTextColor(kind, part, state));
   if (kind = tcTab) and (part in [TABP_TABITEM..TABP_TOPTABITEMBOTHEDGE]) and (rect <> nil) then centerTabText(dc, rect^, flags);
   result := origDrawThemeTextEx(theme, dc, part, state, text, count, flags, rect, @opts);
+  // composited text has no subpixel rendering and comes out thin in a light color; a second pass gives it its weight
+  if darkLook and ((opts.dwFlags and DTT_COMPOSITED) <> 0) then origDrawThemeTextEx(theme, dc, part, state, text, count, flags, rect, @opts);
 end;
 
 // a control that reads the text color and draws by itself gets the palette one
