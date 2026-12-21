@@ -1650,10 +1650,11 @@ begin
   begin
     AForm:=TCustomForm(WindowsList[i]);
     IconInd := GetIconIndex(AForm);
+    if IconInd<0 then
+      IconInd := IDEImages.LoadImage('item_form');
     // in the 'bring to front' list
     CurMenuItem := GetMenuItem(i, itmWindowLists);
     InitMenuItem(CurMenuItem, AForm, IconInd);
-    CurMenuItem.Checked := WindowMenuActiveForm = AForm;
     CurMenuItem.OnClick := @mnuWindowItemClick;
     // in the 'center' list
     CurMenuItem := GetMenuItem(i, itmCenterWindowLists);

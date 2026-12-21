@@ -20,7 +20,7 @@ procedure Register;
 implementation
 
 uses
-  Classes, SysUtils, Forms, Controls, Menus, Dialogs, LCLType, LazFileUtils, IDECommands, IDEWindowIntf, MenuIntf, LazIDEIntf, SrcEditorIntf, ProjectIntf, ProjPackIntf, IDEOptionsIntf, IDEOptEditorIntf, MiniMapManager, PanesLayout, PanesMaster, PanesStrings, PanesConfig, PanesOptionsFrame;
+  Classes, SysUtils, Forms, Controls, Menus, Dialogs, LCLType, LazFileUtils, IDECommands, IDEWindowIntf, MenuIntf, IDEImagesIntf, LazIDEIntf, SrcEditorIntf, ProjectIntf, ProjPackIntf, IDEOptionsIntf, IDEOptEditorIntf, MiniMapManager, PanesLayout, PanesMaster, PanesStrings, PanesConfig, PanesOptionsFrame;
 
 const
   // right behind the Code Minimap page of the editor group
@@ -335,13 +335,6 @@ end;
 procedure TMenuGlue.windowListShow(Sender: TObject);
 begin
   if dockMaster = nil then exit;
-  var last: TCustomForm := nil;
-  for var i := 0 to Screen.CustomFormZOrderCount-1 do begin
-    var form := Screen.CustomFormsZOrdered[i];
-    if (form = dockMaster.mainBar) or (form.Parent <> nil) then continue;
-    last := form;
-    break;
-  end;
   var used := 0;
   for var i := 0 to dockMaster.windowCount-1 do begin
     var window := dockMaster.windows(i);
@@ -350,7 +343,7 @@ begin
     var item := windowListSection[used];
     item.Caption := window.Caption;
     item.UserTag := PtrUInt(window);
-    TIDEMenuCommand(item).Checked := window = last;
+    item.ImageIndex := IDEImages.LoadImage('item_form');
     item.Visible := true;
     inc(used);
   end;
