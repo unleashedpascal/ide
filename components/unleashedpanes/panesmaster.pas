@@ -86,6 +86,7 @@ type
     fCenter: TPaneCenter;
     fDesigner: boolean;
     fHiddenWithMain: boolean;
+    fShowWithMain: boolean;
     fTitle: string;
     procedure setTitle(const value: string);
   public
@@ -100,6 +101,8 @@ type
     property host: TPaneHost read fHost;
     // hidden by the dock master while the IDE is minimized
     property hiddenWithMain: boolean read fHiddenWithMain write fHiddenWithMain;
+    // waits for the main window, so its taskbar button comes after that one
+    property showWithMain: boolean read fShowWithMain write fShowWithMain;
     // set for an editor window: the editor sits in the middle, the panes around it
     property center: TPaneCenter read fCenter;
     // the editor shows only the form designer, with the tabs to switch to the anchors
@@ -1388,6 +1391,15 @@ procedure TPanesDockMaster.showMain;
 begin
   if not fMainBoundsApplied then applyMainBounds;
   fMainBar.Show;
+  var shown := false;
+  for var i := 0 to fWindows.Count-1 do begin
+    var window := windows(i);
+    if not window.showWithMain then continue;
+    window.showWithMain := false;
+    window.Show;
+    shown := true;
+  end;
+  if shown then fMainBar.ShowOnTop;
   layoutMainHost;
 end;
 
@@ -1614,7 +1626,7 @@ function TPanesDockMaster.captureWindow(host: TPaneHost; aForm: TCustomForm): TW
 begin
   result.bounds := restoredBounds(aForm);
   result.maximized := aForm.WindowState = wsMaximized;
-  result.hidden := (aForm is TDockWindow) and not aForm.Visible;
+  result.hidden := (aForm is TDockWindow) and not aForm.Visible and not TDockWindow(aForm).showWithMain;
   result.title := if aForm is TDockWindow then TDockWindow(aForm).title else '';
   result.root := captureNode(host.root, 1);
 end;
@@ -1730,7 +1742,8 @@ begin
   if validBounds(data.bounds) then window.BoundsRect := data.bounds;
   applyTree(window.host, data.root);
   window.title := data.title;
-  if not data.hidden then window.Show;
+  if not data.hidden then
+    if fMainBar.Visible then window.Show else window.showWithMain := true;
   if data.maximized then window.WindowState := wsMaximized;
 end;
 
