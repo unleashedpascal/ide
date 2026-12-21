@@ -1684,6 +1684,15 @@ var
     LineBuffer: PChar;
     LineBufferLen: Integer;
     LineBufferRtlLogPos: Integer;
+    HasOverhang, HasPrev: Boolean;
+    PrevBack: TColor;
+    PrevStyle: TFontStyles;
+    OverhangText: String;
+    OverhangEto: TEtoBuffer;
+    OverhangX, OverhangY: Integer;
+    OverhangRect: TRect;
+    OverhangColor: TColor;
+    OverhangStyle: TFontStyles;
 
   procedure DrawHiLightMarkupToken(ATokenInfo: TLazSynDisplayTokenInfoEx);
   var
@@ -1695,14 +1704,16 @@ var
     c, i, j, k, e, Len: Integer;
     pl, pt: PChar;
     TxtLeft: Integer;
-    NeedExpansion, NeedTransform: Boolean;
-    cl: TColor;
+    NeedExpansion, NeedTransform, CanOverhang: Boolean;
+    cl, TokFore, TokBack: TColor;
   begin
     Attr := ATokenInfo.Attr;
     cl := Attr.Foreground; if cl = clDefault then cl := ForegroundColor;
     FTextDrawer.ForeColor := cl;
+    TokFore := cl;
     cl := Attr.Background; if cl = clDefault then cl := BackgroundColor;
     FTextDrawer.BackColor := cl;
+    TokBack := cl;
     FTextDrawer.Style     := Attr.Style;
     HasFrame := False;
     for s := low(TLazSynBorderSide) to high(TLazSynBorderSide) do begin
@@ -1914,6 +1925,8 @@ var
     then
       TxtFlags := TxtFlags + ETO_CLIPPED;
 
+    CanOverhang := (fsItalic in Attr.Style) and (TxtFlags and (ETO_CLIPPED or ETO_RTLREADING) = 0) and
+                   (rcToken.Right < AClip.Right);
     tok := rcToken;
     if rcToken.Right > nRightEdge + 1 then
       tok.Bottom := rcLine.Bottom;
@@ -1921,6 +1934,57 @@ var
     fTextDrawer.NewTextOut(TxtLeft, rcToken.Top, TxtFlags, tok,
       ATokenInfo.Tk.TokenStart, ATokenInfo.Tk.TokenLength, FEtoBuf);
 
+    // italic glyphs sit right of the middle of their cells, the background follows them
+    if HasPrev and (PrevBack <> TokBack) and (not HasFrame) and
+       ((fsItalic in PrevStyle) or (fsItalic in Attr.Style))
+    then begin
+      if fsItalic in PrevStyle then
+        tok.Right := tok.Left + FTextDrawer.InkShift(PrevStyle)
+      else
+        tok.Right := tok.Left + FTextDrawer.InkShift(Attr.Style);
+      tok.Right := Min(tok.Right, rcToken.Right);
+      if (tok.Right > tok.Left) and ((nRightEdge < tok.Left) or (nRightEdge >= tok.Right)) then begin
+        FTextDrawer.BackColor := PrevBack;
+        FTextDrawer.FillRect(tok);
+        FTextDrawer.BackColor := TokBack;
+        FTextDrawer.NewTextOut(TxtLeft, rcToken.Top, (TxtFlags and ETO_RTLREADING) or ETO_CLIPPED, tok,
+          ATokenInfo.Tk.TokenStart, ATokenInfo.Tk.TokenLength, FEtoBuf);
+      end;
+      tok.Right := rcToken.Right;
+    end;
+    HasPrev := True;
+    PrevBack := TokBack;
+    PrevStyle := Attr.Style;
+
+    // italic glyphs lean past their cell, the background of this token cut them off
+    if HasOverhang then begin
+      HasOverhang := False;
+      OverhangRect.Right := Min(OverhangRect.Right, rcToken.Right);
+      if OverhangRect.Right > OverhangRect.Left then begin
+        FTextDrawer.ForeColor := OverhangColor;
+        FTextDrawer.Style     := OverhangStyle;
+        FTextDrawer.NewTextOut(OverhangX, OverhangY, ETO_CLIPPED, OverhangRect,
+          PChar(OverhangText), Length(OverhangText), OverhangEto);
+      end;
+    end;
+
+    if CanOverhang then begin
+      HasOverhang := True;
+      SetString(OverhangText, ATokenInfo.Tk.TokenStart, ATokenInfo.Tk.TokenLength);
+      if OverhangEto = nil then
+        OverhangEto := TEtoBuffer.Create;
+      if FEtoBuf <> nil then
+        OverhangEto.EtoData := Copy(FEtoBuf.EtoData)
+      else
+        OverhangEto.Clear; // a nil Eto lets the text drawer use the natural widths
+      OverhangX := TxtLeft;
+      OverhangY := rcToken.Top;
+      OverhangRect := tok;
+      OverhangRect.Left  := rcToken.Right;
+      OverhangRect.Right := rcToken.Right + FTextDrawer.CharWidth;
+      OverhangColor := TokFore;
+      OverhangStyle := Attr.Style;
+    end;
 
     rcToken.Left := rcToken.Right;
   end;
@@ -1959,6 +2023,8 @@ var
       FTextDrawer.FillRect(rcLine);
       rcLine.Left := DrawLeft;
       LineBufferRtlLogPos := -1;
+      HasOverhang := False;
+      HasPrev := False;
 
       CharWidths := nil; // keep refcnt = 1 -- in case they get resized
       FTokenBreaker.SetHighlighterTokensLine(TV + CurLine, CurTextIndex);
@@ -2041,6 +2107,7 @@ begin
 
     LineBufferLen := 0;
     LineBuffer := nil;
+    OverhangEto := nil;
     if Assigned(fHighlighter) then begin
       fHighlighter.CurrentLines := FTheLinesView;
     end;
@@ -2065,6 +2132,7 @@ begin
       fTextDrawer.EndPaint;
       DisplayView.FinishHighlighterTokens;
       ReAllocMem(LineBuffer, 0);
+      OverhangEto.Free;
     end;
   end;
 

@@ -44,6 +44,7 @@ type
       Font: TFont;
       CharWidth, CharHeight: integer;
       NeedEto: boolean;
+      InkShift: integer;
     end;
     PLazEditTextGridPainterFontStyleInfo = ^ TLazEditTextGridPainterFontStyleInfo;
     TLazEditTextGridPainterFontStyleInfos = array [0..HIGH_ORD_FONTSTYLES] of TLazEditTextGridPainterFontStyleInfo;
@@ -54,6 +55,7 @@ type
     function GetCharWidth(AFontStyles: TFontStyles): integer;
     function GetCharHeight(AFontStyles: TFontStyles): integer;
     function GetNeedEto(AFontStyles: TFontStyles): Boolean;
+    function GetInkShift(AFontStyles: TFontStyles): integer;
     procedure InitWidthAndEto(AFontStyles: TFontStyles);
     procedure ClearFonts;
     {%H-}constructor CreateFor(AFont: TFont);
@@ -66,6 +68,8 @@ type
     property CharWidth [AFontStyles: TFontStyles]: integer read GetCharWidth;
     property CharHeight[AFontStyles: TFontStyles]: integer read GetCharHeight;
     property NeedEto   [AFontStyles: TFontStyles]: Boolean read GetNeedEto;
+    // pixels the glyphs of an italic face sit right of the middle of their cells
+    property InkShift  [AFontStyles: TFontStyles]: integer read GetInkShift;
   end;
 
   { TEtoBuffer }
@@ -190,6 +194,7 @@ type
     property FrameStyle[ASide: TLazTextAttrBorderSide]: TLazTextAttrLineStyle read GetFrameStyle write SetFrameStyle;
 
     function  NeedsEto: boolean; // for current style
+    function  InkShift(AStyle: TFontStyles): Integer;
     property Eto: TEtoBuffer read GetEto;
 
     property CharWidth:  Integer read GetCharWidth;
@@ -198,6 +203,9 @@ type
   end;
 
 implementation
+
+uses
+  IntfGraphics, FPImage;
 
 type
 
@@ -377,6 +385,68 @@ begin
   end;
 end;
 
+function MeasureInkShift(AUpright, AItalic: TFont; ACellWidth, ACellHeight: Integer): Integer;
+const
+  // glyphs with the same outline left and right, on average
+  SAMPLE = 'HNMUOXnuodbpqx';
+type
+  TCenters = array [1..Length(SAMPLE)] of Double;
+
+  procedure InkCenters(AFont: TFont; out ACenters: TCenters);
+  var
+    Bmp: TBitmap;
+    Img: TLazIntfImage;
+    i, x, y, x1, x2: Integer;
+    c: TFPColor;
+  begin
+    Bmp := TBitmap.Create;
+    try
+      Bmp.SetSize(Length(SAMPLE) * 3 * ACellWidth, ACellHeight);
+      Bmp.Canvas.Brush.Color := clWhite;
+      Bmp.Canvas.FillRect(0, 0, Bmp.Width, Bmp.Height);
+      Bmp.Canvas.Brush.Style := bsClear;
+      Bmp.Canvas.Font := AFont;
+      Bmp.Canvas.Font.Color := clBlack;
+      for i := 1 to Length(SAMPLE) do
+        Bmp.Canvas.TextOut((i * 3 - 2) * ACellWidth, 0, SAMPLE[i]);
+      Img := Bmp.CreateIntfImage;
+      try
+        for i := 1 to Length(SAMPLE) do begin
+          x1 := MaxInt;
+          x2 := -1;
+          for x := (i - 1) * 3 * ACellWidth to i * 3 * ACellWidth - 1 do
+            for y := 0 to Img.Height - 1 do begin
+              c := Img.Colors[x, y];
+              if c.Red + c.Green + c.Blue < 3 * $8000 then begin
+                if x < x1 then x1 := x;
+                x2 := x;
+                break;
+              end;
+            end;
+          ACenters[i] := (x1 + x2) / 2;
+        end;
+      finally
+        Img.Free;
+      end;
+    finally
+      Bmp.Free;
+    end;
+  end;
+
+var
+  Upright, Italic: TCenters;
+  i: Integer;
+  Sum: Double;
+begin
+  InkCenters(AUpright, Upright);
+  InkCenters(AItalic, Italic);
+  Sum := 0;
+  for i := 1 to Length(SAMPLE) do
+    Sum := Sum + Italic[i] - Upright[i];
+  // rather too far than too little: the ascenders lean further than the middle of a glyph
+  Result := EnsureRange(Round(Sum / Length(SAMPLE) + 0.3), 0, ACellWidth div 2);
+end;
+
 { TLazEditTextGridPainterFontInfoList }
 
 function TLazEditTextGridPainterFontInfoList.FindFontInfo(AFont: TFont
@@ -449,11 +519,19 @@ begin
   Result := FFontStyleInfos[OrdFontStyles(AFontStyles)].NeedEto;
 end;
 
+function TLazEditTextGridPainterFontInfo.GetInkShift(AFontStyles: TFontStyles): integer;
+begin
+  if FFontStyleInfos[OrdFontStyles(AFontStyles)].CharWidth <= 0 then
+    InitWidthAndEto(AFontStyles);
+  Result := FFontStyleInfos[OrdFontStyles(AFontStyles)].InkShift;
+end;
+
 procedure TLazEditTextGridPainterFontInfo.InitWidthAndEto(AFontStyles: TFontStyles);
 var
   DC: HDC;
   OldFntHndl: HGDIOBJ;
   info: PLazEditTextGridPainterFontStyleInfo;
+  upright: TFontStyles;
 begin
   DC := GetDC(0);
   OldFntHndl := SelectObject(DC, FontHandle[AFontStyles]);
@@ -462,6 +540,13 @@ begin
     DBG_FontName := 'Font=' + info^.Font.Name + ' Size=' + IntToStr(info^.Font.Size) + ' [' + dbgs(info^.Font.Style) + ']: ';    // for debugln
     GetCharMetrics(DC, info^.CharWidth, info^.CharHeight, info^.NeedEto);
     DBG_FontName := '';
+    info^.InkShift := 0;
+    if fsItalic in AFontStyles then begin
+      upright := AFontStyles - [fsItalic];
+      GetFontHandle(upright);
+      info^.InkShift := MeasureInkShift(FFontStyleInfos[OrdFontStyles(upright)].Font, info^.Font,
+        Max(info^.CharWidth, CharWidth[upright]), Max(info^.CharHeight, CharHeight[upright]));
+    end;
   finally
     SelectObject(DC, OldFntHndl);
     ReleaseDC(0, DC);
@@ -1070,6 +1155,14 @@ begin
       FFrameStyles[i] := slsSolid;
     end;
   end;
+end;
+
+function TLazEditTextGridPainter.InkShift(AStyle: TFontStyles): Integer;
+begin
+  if fsItalic in AStyle then
+    Result := FFontInfo.InkShift[AStyle]
+  else
+    Result := 0;
 end;
 
 function TLazEditTextGridPainter.NeedsEto: boolean;
