@@ -2261,8 +2261,10 @@ end;
 function foreignProc(wnd: HWND; msg: UINT; wParam: WPARAM; lParam: LPARAM; id: UINT_PTR; data: DWORD_PTR): LRESULT; stdcall;
 begin
   var painting := paintMessage(msg);
-  if painting then pushPaint(wnd);
-  defer popPaint(painting);
+  // a control of a system dialog also draws into a buffer on a new caption or state, outside any paint message
+  var drawing := painting or (GetWin32WindowInfo(wnd)^.WinControl = nil);
+  if drawing then pushPaint(wnd);
+  defer popPaint(drawing);
   if painting and active then begin
     var info := GetWin32WindowInfo(wnd);
     var control := info^.WinControl;
