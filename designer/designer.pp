@@ -4068,6 +4068,8 @@ begin
   FDesignerPopupMenu.Items.WriteDebugReport('TSourceNotebook.BuildPopupMenu ');
   DesignerMenuRoot.ConsistencyCheck;
   {$ENDIF}
+  // a hidden section gets no menu items, and the shortcuts below need them
+  DesignerMenuSectionZOrder.Visible := true;
   DesignerMenuRoot.MenuItem := FDesignerPopupMenu.Items;
 
   DesignerMenuAlign.OnClick := @AlignPopupMenuClick;
