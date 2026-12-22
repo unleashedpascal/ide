@@ -42,8 +42,8 @@ end;
 ## Events
 
 | Event | Handler | Notes |
-|---|---|---|
-| `OnExecute` | `procedure(Sender: TObject; index: integer)` | a command picked; the actions run themselves before this |
+|---|---|---|    
+| `OnExecute` | `procedure(Sender: TObject; const name: string; tag: PtrInt)` | a command picked; the actions run themselves before this |
 | `OnCollect` | `procedure(Sender: TObject; names: TStrings)` | more names to offer, collected every time the palette opens |
 
 ## Runtime
