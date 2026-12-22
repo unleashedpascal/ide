@@ -167,7 +167,7 @@ begin
   end;
   if FList.Items.Count > 0 then FList.ItemIndex := 0;
   var rows := Min(Max(FList.Items.Count, 1), Max(FMaxVisible, 1));
-  FForm.ClientHeight := FEdit.Top+FEdit.Height+ControlPaint.scaled(FForm, 6)+rows*FList.ItemHeight+ControlPaint.scaled(FForm, 8);
+  FForm.ClientHeight := FEdit.Top+FEdit.Height+ControlPaint.scaled(FForm, 6)+rows*FList.ItemHeight+ControlPaint.scaled(FForm, 12);
 end;
 
 // -- the window ----------------------
@@ -198,7 +198,7 @@ begin
   buildForm;
   var pad := ControlPaint.scaled(FForm, 8);
   FForm.ClientWidth := ControlPaint.scaled(FForm, FWidth);
-  FEdit.SetBounds(pad, pad, FForm.ClientWidth-pad*2, FEdit.Height);
+  FEdit.SetBounds(pad, pad, FForm.ClientWidth-pad*2, ControlPaint.scaled(FForm, FEdit.Height));  
   FList.ItemHeight := FForm.Canvas.TextHeight('Hg')+ControlPaint.scaled(FForm, 10);
   FList.SetBounds(pad, FEdit.Top+FEdit.Height+ControlPaint.scaled(FForm, 6), FForm.ClientWidth-pad*2, 0);
   FEdit.Text := '';
