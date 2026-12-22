@@ -34,5 +34,7 @@
 ide/revision.inc
 /config
 link*.res
+ppas.bat
+ppas.sh
 .DS_Store
 **/desktop.ini
