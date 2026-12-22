@@ -3592,7 +3592,9 @@ begin
   else
   if HasRangeCompilerModeswitch(pcsFunctionReferences) and
      (FTokenState <> tsAfterEqualThenType) and
-     KeyCompU('REFERENCE') and CouldBeAtStartOfTypeDef
+     KeyCompU('REFERENCE') and
+     (CouldBeAtStartOfTypeDef or (rsInProcHeader in fRange) or
+      PasCodeFoldRange.InInlineVarStmt)
      and NextTokenIsTo
   then begin
     FNextTokenState := tsAfterReferenceTo;
