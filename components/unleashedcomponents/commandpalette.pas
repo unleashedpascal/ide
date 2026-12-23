@@ -198,7 +198,11 @@ begin
   buildForm;
   var pad := ControlPaint.scaled(FForm, 8);
   FForm.ClientWidth := ControlPaint.scaled(FForm, FWidth);
-  FEdit.SetBounds(pad, pad, FForm.ClientWidth-pad*2, FEdit.Height);
+  FEdit.HandleNeeded;
+  var editWidth := 0;
+  var editHeight := 0;
+  FEdit.GetPreferredSize(editWidth, editHeight, true);
+  FEdit.SetBounds(pad, pad, FForm.ClientWidth-pad*2, editHeight);
   FList.ItemHeight := FForm.Canvas.TextHeight('Hg')+ControlPaint.scaled(FForm, 10);
   FList.SetBounds(pad, FEdit.Top+FEdit.Height+ControlPaint.scaled(FForm, 6), FForm.ClientWidth-pad*2, 0);
   FEdit.Text := '';
