@@ -80,7 +80,7 @@ Available in code, not in the Object Inspector.
 | `MaxLength` | `integer` | `0` | 0 sets no limit |
 | `CompareTo` | `TControl` |  | the control whose value this one must repeat, as a password twice |
 | `Message` | `string` |  | shown at the field; empty takes a message for the kind |
-| `Enabled` | `boolean` | `true` | disabled items are drawn gray and ignore the mouse |
+| `Enabled` | `boolean` | `true` | off, the rule is left out of the checks |
 
 | Event | Handler | Notes |
 |---|---|---|

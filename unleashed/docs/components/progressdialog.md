@@ -57,7 +57,7 @@ Available in code, not in the Object Inspector.
 
 | Property | Type | Notes |
 |---|---|---|
-| `Active` | `boolean` | on; off stops it |
+| `Active` | `boolean` | the dialog is running, from Start to Finish |
 | `Cancelled` | `boolean` | it was cancelled |
 
 | Method | Notes |

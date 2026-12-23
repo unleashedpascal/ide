@@ -39,7 +39,7 @@ end;
 | `Zoom` | `double` |  | the scale, 1 for actual size |
 | `GridSize` | `integer` | `20` | the step of the grid, in pixels |
 | `PortRadius` | `integer` | `5` |  |
-| `HeaderHeight` | `integer` | `24` | 0 takes it from the font |
+| `HeaderHeight` | `integer` | `24` | the height of the header of a node, in pixels |
 | `CornerRadius` | `integer` | `6` | the rounding of the corners, in pixels |
 | `Padding` | `integer` | `8` | the space between the border and the content |
 | `ShowGrid` | `boolean` | `true` | a grid behind the content |

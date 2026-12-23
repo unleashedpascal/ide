@@ -56,7 +56,7 @@ Available in code, not in the Object Inspector.
 | `Hide` | hides it |
 | `AddCommand(const name: string; tag: PtrInt = 0)` | a command without an action; OnExecute gets its name and tag |
 | `ClearCommands` |  |
-| `Visible: boolean` | hidden items take no room |
+| `Visible: boolean` | the palette is open |
 
 ## In pictures
 

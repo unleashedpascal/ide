@@ -56,7 +56,7 @@ Available in code, not in the Object Inspector.
 | `Pending` | `boolean` | a trigger is waiting for its moment |
 | `LastData` | `string` | the data of the last trigger |
 | `LastTag` | `PtrInt` | the tag of the last trigger |
-| `Count` | `integer` | the number of entries |
+| `Count` | `integer` | the triggers since the last fire |
 
 | Method | Notes |
 |---|---|

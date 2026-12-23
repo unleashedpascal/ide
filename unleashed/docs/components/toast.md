@@ -41,7 +41,7 @@ end;
 | `MaxVisible` | `integer` | `5` | more notices wait their turn; 0 shows them all |
 | `CornerRadius` | `integer` | `8` | the rounding of the corners, in pixels |
 | `Padding` | `integer` | `12` | the space between the border and the content |
-| `IconSize` | `integer` | `22` | the size of the icon, 0 takes it from the font |
+| `IconSize` | `integer` | `22` | the size of the icon, in pixels |
 | `Opacity` | `integer` | `240` | 0 to 255 |
 | `FadeTime` | `integer` | `200` | milliseconds of the fade in and the fade out |
 | `AccentStyle` | `TToastAccentStyle` | `acLeftStrip` | where the color of the kind shows: a strip along one edge, the whole border, a tint of the surface, or only the icon |

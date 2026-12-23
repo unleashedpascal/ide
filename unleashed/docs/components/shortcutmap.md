@@ -41,7 +41,7 @@ end;
 | Property | Type | Default | Notes |
 |---|---|---|---|
 | `Items` | `TShortcutItems` |  | the entries |
-| `Enabled` | `boolean` | `true` | disabled items are drawn gray and ignore the mouse |
+| `Enabled` | `boolean` | `true` | off, no shortcut of the map fires |
 | `Scope` | `TShortcutScope` | `ssOwnerForm` | the form that owns the map, or every form of the application |
 
 ## Events
@@ -78,7 +78,7 @@ Available in code, not in the Object Inspector.
 | `Category` | `string` |  |  |
 | `Shortcut` | `TShortCut` | `0` |  |
 | `Secondary` | `TShortCut` | `0` | a second key for the same thing |
-| `Enabled` | `boolean` | `true` | disabled items are drawn gray and ignore the mouse |
+| `Enabled` | `boolean` | `true` | off, the shortcut does not fire |
 | `Tag` | `PtrInt` | `0` | free for the application |
 
 | Event | Handler | Notes |

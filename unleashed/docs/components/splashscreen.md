@@ -50,7 +50,7 @@ end;
 
 | Event | Handler | Notes |
 |---|---|---|
-| `OnClose` | `procedure(Sender: TObject)` | before it closes |
+| `OnClose` | `procedure(Sender: TObject)` | after it closed |
 
 ## Runtime
 

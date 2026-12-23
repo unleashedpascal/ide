@@ -89,7 +89,7 @@ Available in code, not in the Object Inspector.
 | `Clear` | removes everything |
 | `ZoomToFit` | the view back on the data |
 | `SetView(xMin, xMax, yMin, yMax: double)` |  |
-| `Zoom(factor: double)` | the scale, 1 for actual size |
+| `Zoom(factor: double)` | zooms around the middle of the view: a factor above 1 shows less, below 1 more |
 | `ToPlot(px, py: integer): TPlotPoint` | pixels to plot coordinates and back |
 | `ToPixel(x, y: double): TPoint` |  |
 

@@ -35,7 +35,7 @@ end;
 | `Alpha` | `byte` | `255` | the opacity, 0 to 255 |
 | `Hue` | `integer` | `0` |  |
 | `Saturation` | `integer` | `100` |  |
-| `Value` | `integer` | `100` | the value shown |
+| `Value` | `integer` | `100` | the brightness of the color in HSV, 0 to 100 |
 | `ShowAlpha` | `boolean` | `false` | the alpha bar is shown |
 | `ShowSwatches` | `boolean` | `true` | the swatches are shown |
 | `ShowHex` | `boolean` | `true` |  |

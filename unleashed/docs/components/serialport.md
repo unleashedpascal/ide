@@ -62,7 +62,7 @@ On every other system, macOS and FreeBSD among them, the component still compile
 | `OnLine` | `procedure(Sender: TObject; const line: string)` | every whole line read, without its end |
 | `OnError` | `procedure(Sender: TObject; const message: string)` | something failed; the message says what |
 | `OnOpen` | `procedure(Sender: TObject)` |  |
-| `OnClose` | `procedure(Sender: TObject)` | before it closes |
+| `OnClose` | `procedure(Sender: TObject)` | after it closed |
 
 ## Runtime
 

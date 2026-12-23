@@ -41,7 +41,7 @@ end;
 | `DialogFilter` | `string` |  | the filter of the dialog; empty derives one from Extensions |
 | `CornerRadius` | `integer` | `8` | the rounding of the corners, in pixels |
 | `DashLength` | `integer` | `6` |  |
-| `IconSize` | `integer` | `32` | the size of the icon, 0 takes it from the font |
+| `IconSize` | `integer` | `32` | the size of the icon, in pixels |
 | `FrameColor` | `TColor` | `clDefault` | clDefault takes the colors of the theme |
 | `HoverFrameColor` | `TColor` | `clDefault` |  |
 | `FillColor` | `TColor` | `clDefault` | clDefault takes the color of the theme |

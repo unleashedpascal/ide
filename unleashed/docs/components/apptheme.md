@@ -84,7 +84,7 @@ How the icons of the application are fitted to the surface they sit on.
 
 | Property | Type | Default | Notes |
 |---|---|---|---|
-| `Enabled` | `boolean read FFit.Enabled` | `true` | disabled items are drawn gray and ignore the mouse |
+| `Enabled` | `boolean` | `true` | off, the icons are shown as they are |
 | `Strength` | `integer` | `100` | share of the lightness remap applied on a dark surface |
 | `MinContrast` | `integer` | `30` | the icons stay at least this far above a dark surface |
 | `MaxLightness` | `integer` | `88` | the icons stay at most this light on a dark surface |
@@ -103,7 +103,7 @@ The feedback the controls paint on top of the palette.
 |---|---|---|---|
 | `HoverStrength` | `integer` | `20` | how strongly the controls answer the mouse, 0 to 100: 20 is the look of the theme, more goes further, 0 leaves them still and only menus answer. Works on every preset and on a custom look |
 | `Hover` | `boolean` |  | HoverStrength above zero, read from the forms saved with it: off sets the strength to zero, on brings a zero back to 20; not stored |
-| `Active` | `boolean read FEffects.Active` | `true` | the focused control shows the focus on its border; off, a control looks the same with and without the focus |
+| `Active` | `boolean` | `true` | the focused control shows the focus on its border; off, a control looks the same with and without the focus |
 
 | Property | Type | Notes |
 |---|---|---|
