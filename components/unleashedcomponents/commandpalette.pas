@@ -83,7 +83,7 @@ type
 implementation
 
 uses
-  Math, LCLProc;
+  Math, LCLProc, lazutf8;
 
 { TCommandPalette }
 
@@ -130,9 +130,9 @@ end;
 function TCommandPalette.matches(const name, typed: string): boolean;
 begin
   if typed = '' then exit(true);
-  var lowerName := LowerCase(name);
+  var lowerName := UTF8LowerCase(name);
   // every typed word has to be somewhere in the name
-  for var w in LowerCase(typed).Split([' '], TStringSplitOptions.ExcludeEmpty) do if Pos(w, lowerName) = 0 then exit(false);
+  for var w in UTF8LowerCase(typed).Split([' '], TStringSplitOptions.ExcludeEmpty) do if Pos(w, lowerName) = 0 then exit(false);
   result := true;
 end;
 
