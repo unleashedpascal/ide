@@ -1,6 +1,7 @@
 unit ProjectDescriptorTypes;
 
 {$mode objfpc}{$H+}
+{$multilinestringlineending PLATFORM}
 
 interface
 
@@ -154,31 +155,32 @@ begin
   AProject.LoadDefaultIcon;
 
   // create program source
-  NewSource:='program Project1;'+LineEnding
-    +LineEnding
-    +'{$mode unleashed}'+LineEnding
-    +LineEnding
-    +'uses'+LineEnding
-    +'  {$IFDEF UNIX}'+LineEnding
-    +'  cthreads,'+LineEnding
-    +'  {$ENDIF}'+LineEnding
-    +'  {$IFDEF HASAMIGA}'+LineEnding
-    +'  athreads,'+LineEnding
-    +'  {$ENDIF}'+LineEnding
-    +'  Interfaces, // this includes the LCL widgetset'+LineEnding
-    +'  Forms'+LineEnding
-    +'  { you can add units after this };'+LineEnding
-    +LineEnding
-    +'begin'+LineEnding
-    +'  RequireDerivedFormResource:=True;'+LineEnding
-    +'  Application.Scaled:=True;'+LineEnding
-    +'  {$PUSH}{$WARN 5044 OFF}'+LineEnding
-    +'  Application.MainFormOnTaskbar:=True;'+LineEnding
-    +'  {$POP}'+LineEnding
-    +'  Application.Initialize;'+LineEnding
-    +'  Application.Run;'+LineEnding
-    +'end.'+LineEnding
-    +LineEnding;
+  NewSource:='''
+  program Project1;
+
+  {$mode unleashed}
+
+  uses
+    {$IFDEF UNIX}
+    cthreads,
+    {$ENDIF}
+    {$IFDEF HASAMIGA}
+    athreads,
+    {$ENDIF}
+    Interfaces, // this includes the LCL widgetset
+    Forms
+    { you can add units after this };
+
+  begin
+    RequireDerivedFormResource:=True;
+    Application.Scaled:=True;
+    {$PUSH}{$WARN 5044 OFF}
+    Application.MainFormOnTaskbar:=True;
+    {$POP}
+    Application.Initialize;
+    Application.Run;
+  end.
+  '''+LineEnding+LineEnding;
   AProject.MainFile.SetSourceText(NewSource,true);
 
   // add lcl pp/pas dirs to source search path
@@ -263,18 +265,18 @@ begin
     ModeRepl:='';
 
   // create program source
-  NewSource:='program {programname};'+LineEnding
-    +LineEnding
-    +'{mode}'
-    +'procedure {mainproc};'+LineEnding
-    +'begin'+LineEnding
-    +'  {caret}'+LineEnding
-    +'end;'+LineEnding
-    +LineEnding
-    +'begin'+LineEnding
-    +'  {mainproc};'+LineEnding
-    +'end.'+LineEnding
-    +LineEnding;
+  NewSource:='''
+  program {programname};
+
+  {mode}procedure {mainproc};
+  begin
+    {caret}
+  end;
+
+  begin
+    {mainproc};
+  end.
+  '''+LineEnding+LineEnding;
   NewSource:=StringReplace(NewSource,'{programname}',AppName,[]);
   NewSource:=StringReplace(NewSource,'{mode}',ModeRepl,[]);
   NewSource:=StringReplace(NewSource,'{mainproc}',MainProc,[rfReplaceAll]);
@@ -328,21 +330,22 @@ begin
   AProject.MainFileID:=0;
 
   // create program source
-  NewSource:='program Project1;'+LineEnding
-    +LineEnding
-    +'{$mode unleashed}'+LineEnding
-    +LineEnding
-    +'uses'+LineEnding
-    +'  {$IFDEF UNIX}'+LineEnding
-    +'  cthreads,'+LineEnding
-    +'  {$ENDIF}'+LineEnding
-    +'  Classes'+LineEnding
-    +'  { you can add units after this };'+LineEnding
-    +LineEnding
-    +'begin'+LineEnding
-    +LineEnding
-    +'end.'+LineEnding
-    +LineEnding;
+  NewSource:='''
+  program Project1;
+
+  {$mode unleashed}
+
+  uses
+    {$IFDEF UNIX}
+    cthreads,
+    {$ENDIF}
+    Classes
+    { you can add units after this };
+
+  begin
+
+  end.
+  '''+LineEnding+LineEnding;
   AProject.MainFile.SetSourceText(NewSource,true);
 
   AProject.LazCompilerOptions.UnitOutputDirectory:='lib'+PathDelim+'$(TargetCPU)-$(TargetOS)';
@@ -395,18 +398,19 @@ begin
     AProject.MainFileID:=0;
 
     // create program source
-    NewSource:='program Project1;'+LineEnding
-      +LineEnding
-      +'{$mode unleashed}'+LineEnding
-      +LineEnding
-      +'uses'+LineEnding
-      +'  Classes, SysUtils'+LineEnding
-      +'  { you can add units after this };'+LineEnding
-      +LineEnding
-      +'begin'+LineEnding
-      +LineEnding
-      +'end.'+LineEnding
-      +LineEnding;
+    NewSource:='''
+    program Project1;
+
+    {$mode unleashed}
+
+    uses
+      Classes, SysUtils
+      { you can add units after this };
+
+    begin
+
+    end.
+    '''+LineEnding+LineEnding;
     AProject.MainFile.SetSourceText(NewSource,true);
     AProject.LazCompilerOptions.Win32GraphicApp:=false;
   end;
@@ -457,10 +461,11 @@ end;
 function TProjectConsoleApplicationDescriptor.InitProject(AProject: TLazProject
   ): TModalResult;
 var
-  NewSource: TStringList;
+  NewSource: String;
   MainFile: TLazProjectFile;
   C, T : String;
   CC,CD,CU,CS, CO : Boolean;
+  CaretX, CaretY: integer;
 
 begin
   Result:=inherited InitProject(AProject);
@@ -491,111 +496,118 @@ begin
   AProject.LazCompilerOptions.Win32GraphicApp:=false;
 
   // create program source
-  NewSource:=TStringList.Create;
-  NewSource.Add('program Project1;');
-  NewSource.Add('');
-  NewSource.Add('{$mode unleashed}');
-  NewSource.Add('');
-  NewSource.Add('uses');
-  NewSource.Add('  {$IFDEF UNIX}');
-  NewSource.Add('  cthreads,');
-  NewSource.Add('  {$ENDIF}');
-  NewSource.Add('  Classes, SysUtils, CustApp');
-  NewSource.Add('  { you can add units after this };');
-  NewSource.Add('');
-  NewSource.Add('type');
-  NewSource.Add('');
-  NewSource.Add('  { '+C+' }');
-  NewSource.Add('');
-  NewSource.Add('  '+C+' = class(TCustomApplication)');
-  NewSource.Add('  protected');
-  NewSource.Add('    procedure DoRun; override;');
-  NewSource.Add('  public');
+  NewSource:='''
+  program Project1;
+
+  {$mode unleashed}
+
+  uses
+    {$IFDEF UNIX}
+    cthreads,
+    {$ENDIF}
+    Classes, SysUtils, CustApp
+    { you can add units after this };
+
+  type
+
+    { {classname} }
+
+    {classname} = class(TCustomApplication)
+    protected
+      procedure DoRun; override;
+    public
+  '''+LineEnding;
   If CC or CS then
-    NewSource.Add('    constructor Create(TheOwner: TComponent); override;');
+    NewSource:=NewSource+'    constructor Create(TheOwner: TComponent); override;'+LineEnding;
   if CD then
-    NewSource.Add('    destructor Destroy; override;');
+    NewSource:=NewSource+'    destructor Destroy; override;'+LineEnding;
   if CU then
-    NewSource.Add('    procedure WriteHelp; virtual;');
-  NewSource.Add('  end;');
-  NewSource.Add('');
-  NewSource.Add('{ '+C+' }');
-  NewSource.Add('');
-  NewSource.Add('procedure '+C+'.DoRun;');
-  NewSource.Add('var');
-  NewSource.Add('  ErrorMsg: String;');
-  NewSource.Add('begin');
+    NewSource:=NewSource+'    procedure WriteHelp; virtual;'+LineEnding;
+  NewSource:=NewSource+'''
+    end;
+
+  { {classname} }
+
+  procedure {classname}.DoRun;
+  var
+    ErrorMsg: String;
+  begin
+  '''+LineEnding;
   if CO then
-    begin
-    NewSource.Add('  // quick check parameters');
-    NewSource.Add('  ErrorMsg:=CheckOptions(''h'',''help'');');
-    NewSource.Add('  if ErrorMsg<>'''' then begin');
-    NewSource.Add('    ShowException(Exception.Create(ErrorMsg));');
-    NewSource.Add('    Terminate;');
-    NewSource.Add('    Exit;');
-    NewSource.Add('  end;');
-    NewSource.Add('');
-    end;
+    NewSource:=NewSource+'''
+      // quick check parameters
+      ErrorMsg:=CheckOptions('h','help');
+      if ErrorMsg<>'' then begin
+        ShowException(Exception.Create(ErrorMsg));
+        Terminate;
+        Exit;
+      end;
+    '''+LineEnding+LineEnding;
   If CU then
-    begin
-    NewSource.Add('  // parse parameters');
-    NewSource.Add('  if HasOption(''h'',''help'') then begin');
-    NewSource.Add('    WriteHelp;');
-    NewSource.Add('    Terminate;');
-    NewSource.Add('    Exit;');
-    NewSource.Add('  end;');
-    NewSource.Add('');
-    end;
-  NewSource.Add('');
-  FCaretPos := Point(3,NewSource.Count); // remember position for move the caret
-  NewSource.Add('');
-  NewSource.Add('  // stop program loop');
-  NewSource.Add('  Terminate;');
-  NewSource.Add('end;');
-  NewSource.Add('');
+    NewSource:=NewSource+'''
+      // parse parameters
+      if HasOption('h','help') then begin
+        WriteHelp;
+        Terminate;
+        Exit;
+      end;
+    '''+LineEnding+LineEnding;
+  NewSource:=NewSource+'''
+  {caret}
+
+    // stop program loop
+    Terminate;
+  end;
+  '''+LineEnding+LineEnding;
   If CC or CS then
     begin
-    NewSource.Add('constructor '+C+'.Create(TheOwner: TComponent);');
-    NewSource.Add('begin');
-    NewSource.Add('  inherited Create(TheOwner);');
+    NewSource:=NewSource+'''
+    constructor {classname}.Create(TheOwner: TComponent);
+    begin
+      inherited Create(TheOwner);
+    '''+LineEnding;
     If CS then
-    NewSource.Add('  StopOnException:=True;');
-    NewSource.Add('end;');
-    NewSource.Add('');
+    NewSource:=NewSource+'  StopOnException:=True;'+LineEnding;
+    NewSource:=NewSource+'end;'+LineEnding+LineEnding;
     end;
   If CD then
+    NewSource:=NewSource+'''
+    destructor {classname}.Destroy;
     begin
-    NewSource.Add('destructor '+C+'.Destroy;');
-    NewSource.Add('begin');
-    NewSource.Add('  inherited Destroy;');
-    NewSource.Add('end;');
-    NewSource.Add('');
+      inherited Destroy;
     end;
+    '''+LineEnding+LineEnding;
   If CU then
+    NewSource:=NewSource+'''
+    procedure {classname}.WriteHelp;
     begin
-    NewSource.Add('procedure '+C+'.WriteHelp;');
-    NewSource.Add('begin');
-    NewSource.Add('  { add your help code here }');
-    NewSource.Add('  writeln(''Usage: '',ExeName,'' -h'');');
-    NewSource.Add('end;');
-    NewSource.Add('');
+      { add your help code here }
+      writeln('Usage: ',ExeName,' -h');
     end;
-  NewSource.Add('var');
-  NewSource.Add('  Application: '+C+';');
-  NewSource.Add('begin');
-  NewSource.Add('  Application:='+C+'.Create(nil);');
+    '''+LineEnding+LineEnding;
+  NewSource:=NewSource+'''
+  var
+    Application: {classname};
+  begin
+    Application:={classname}.Create(nil);
+  '''+LineEnding;
   If (T<>'') then
     begin
     AProject.Flags:=AProject.Flags+[pfMainUnitHasTitleStatement];
     AProject.Title:=T;
-    NewSource.Add('  Application.Title:='''+T+''';');
+    NewSource:=NewSource+'  Application.Title:=''{title}'';'+LineEnding;
     end;
-  NewSource.Add('  Application.Run;');
-  NewSource.Add('  Application.Free;');
-  NewSource.Add('end.');
-  NewSource.Add('');
-  AProject.MainFile.SetSourceText(NewSource.Text,true);
-  NewSource.Free;
+  NewSource:=NewSource+'''
+    Application.Run;
+    Application.Free;
+  end.
+  '''+LineEnding+LineEnding;
+  NewSource:=StringReplace(NewSource,'{classname}',C,[rfReplaceAll]);
+  FindCaretMarker(NewSource,CaretX,CaretY);
+  FCaretPos := Point(3,CaretY); // remember position for move the caret
+  NewSource:=StringReplace(NewSource,'{caret}','',[]);
+  NewSource:=StringReplace(NewSource,'{title}',T,[]);
+  AProject.MainFile.SetSourceText(NewSource,true);
 end;
 
 function TProjectConsoleApplicationDescriptor.CreateStartFiles(
@@ -640,18 +652,19 @@ begin
   AProject.LazCompilerOptions.ExecutableType:=cetLibrary;
 
   // create program source
-  NewSource:='library Project1;'+LineEnding
-    +LineEnding
-    +'{$mode unleashed}'+LineEnding
-    +LineEnding
-    +'uses'+LineEnding
-    +'  Classes'+LineEnding
-    +'  { you can add units after this };'+LineEnding
-    +LineEnding
-    +'begin'+LineEnding
-    +LineEnding
-    +'end.'+LineEnding
-    +LineEnding;
+  NewSource:='''
+  library Project1;
+
+  {$mode unleashed}
+
+  uses
+    Classes
+    { you can add units after this };
+
+  begin
+
+  end.
+  '''+LineEnding+LineEnding;
   AProject.MainFile.SetSourceText(NewSource,true);
 
   AProject.LazCompilerOptions.UnitOutputDirectory:='lib'+PathDelim+'$(TargetCPU)-$(TargetOS)';
