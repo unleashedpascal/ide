@@ -40,6 +40,9 @@ const
   ProjDescNameProgram = 'Program';
   ProjDescNameConsoleApplication = 'Console application';
   ProjDescNameLibrary = 'Library';
+  ProjDescNameMinimalExecutable = 'Minimal Executable';
+  ProjDescNameStaticLibrary = 'Static Library';
+  ProjDescNameWinAPIApplication = 'Windows API Application';
   ProjDescNameCustomProgram = 'Custom Program';
   ProjDescNameEmpty = 'Empty';
 

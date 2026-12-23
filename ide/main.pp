@@ -2882,6 +2882,9 @@ begin
   RegisterProjectDescriptor(TProjectProgramDescriptor.Create);
   RegisterProjectDescriptor(TProjectConsoleApplicationDescriptor.Create);
   RegisterProjectDescriptor(TProjectLibraryDescriptor.Create);
+  RegisterProjectDescriptor(TProjectStaticLibraryDescriptor.Create);
+  RegisterProjectDescriptor(TProjectMinimalExecutableDescriptor.Create);
+  RegisterProjectDescriptor(TProjectWinAPIApplicationDescriptor.Create);
 end;
 
 procedure TMainIDE.SetupFileMenu;

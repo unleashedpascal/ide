@@ -105,6 +105,45 @@ type
     constructor Create; override;
   end;
 
+  { TProjectStaticLibraryDescriptor }
+
+  TProjectStaticLibraryDescriptor = class(TProjectDescriptor)
+  private
+    FCaretX, FCaretY: integer;
+  public
+    constructor Create; override;
+    function GetLocalizedName: string; override;
+    function GetLocalizedDescription: string; override;
+    function InitProject(AProject: TLazProject): TModalResult; override;
+    function CreateStartFiles(AProject: TLazProject): TModalResult; override;
+  end;
+
+  { TProjectMinimalExecutableDescriptor }
+
+  TProjectMinimalExecutableDescriptor = class(TProjectDescriptor)
+  private
+    FCaretX, FCaretY: integer;
+  public
+    constructor Create; override;
+    function GetLocalizedName: string; override;
+    function GetLocalizedDescription: string; override;
+    function InitProject(AProject: TLazProject): TModalResult; override;
+    function CreateStartFiles(AProject: TLazProject): TModalResult; override;
+  end;
+
+  { TProjectWinAPIApplicationDescriptor }
+
+  TProjectWinAPIApplicationDescriptor = class(TProjectDescriptor)
+  private
+    FCaretX, FCaretY: integer;
+  public
+    constructor Create; override;
+    function GetLocalizedName: string; override;
+    function GetLocalizedDescription: string; override;
+    function InitProject(AProject: TLazProject): TModalResult; override;
+    function CreateStartFiles(AProject: TLazProject): TModalResult; override;
+  end;
+
 
 implementation
 
@@ -678,6 +717,351 @@ begin
   Result:=LazarusIDE.DoOpenEditorFile(AProject.MainFile.Filename,-1,-1,
                                       [ofProjectLoading,ofRegularFile]);
   SetCaretPosInActiveEditor(Point(3,10));
+end;
+
+{ TProjectStaticLibraryDescriptor }
+
+constructor TProjectStaticLibraryDescriptor.Create;
+begin
+  inherited Create;
+  Name:=ProjDescNameStaticLibrary;
+  Flags:=Flags-[pfMainUnitHasCreateFormStatements,pfMainUnitHasTitleStatement,pfMainUnitHasScaledStatement]
+              +[pfUseDefaultCompilerOptions];
+end;
+
+function TProjectStaticLibraryDescriptor.GetLocalizedName: string;
+begin
+  Result:=lisStaticLibrary;
+end;
+
+function TProjectStaticLibraryDescriptor.GetLocalizedDescription: string;
+begin
+  Result:=lisStaticLibraryProgramDescriptor;
+end;
+
+function TProjectStaticLibraryDescriptor.InitProject(AProject: TLazProject): TModalResult;
+var
+  NewSource: String;
+  MainFile: TLazProjectFile;
+  HostFile: TLazProjectFile;
+begin
+  Result:=inherited InitProject(AProject);
+
+  MainFile:=AProject.CreateProjectFile('project1.lpr');
+  MainFile.IsPartOfProject:=true;
+  AProject.AddFile(MainFile,false);
+  AProject.MainFileID:=0;
+  AProject.LazCompilerOptions.ExecutableType:=cetLibrary;
+
+  HostFile:=AProject.CreateProjectFile('host.c');
+  HostFile.IsPartOfProject:=true;
+  AProject.AddFile(HostFile,false);
+  HostFile.SetSourceText('''
+  // Build the library first (Ctrl+F9 in the IDE), then this program:
+  //
+  //   Windows:  gcc -s -o host.exe host.c project1.a
+  //   Linux:    gcc -s -no-pie -o host host.c project1.a
+
+  #include <stdio.h>
+
+  void hello_init(void);
+  void hello_done(void);
+  int hello_sum(int a, int b);
+  void hello_count(int n);
+
+  int main(void) {
+    hello_init();
+    int r = hello_sum(2, 3);
+    printf("C got %d\n", r);
+    fflush(stdout);
+    hello_count(5);
+    hello_done();
+    return 0;
+  }
+  '''+LineEnding,false);
+
+  NewSource:='''
+  library Project1;
+
+  {$mode unleashed}
+
+  uses {$ifdef UNIX}cthreads,{$endif} SysUtils;
+
+  function sum(a, b: int32): int32; cdecl;
+  begin
+    {caret}write('sum of ', a, ' and ', b, '...');
+    result := a+b;
+    writeln(' is ', result);
+  end;
+
+  // a library thread prints n ticks, the call returns once it is done
+  procedure count(n: int32); cdecl;
+  begin
+    var id := BeginThread(function(p: pointer): ptrint
+    begin
+      for var i := 1 to ptruint(p) do begin
+        writeln('tick ', i);
+        Sleep(500);
+      end;
+      result := 0;
+    end, pointer(ptruint(n)));
+    WaitForThreadTerminate(id, 0);
+    CloseThread(id);
+  end;
+
+  // the host calls hello_init before anything else and hello_done at the end
+  exports
+    rtlInit name 'hello_init',
+    rtlDone name 'hello_done',
+    sum     name 'hello_sum',
+    count   name 'hello_count';
+
+  begin
+  end.
+  '''+LineEnding;
+  FindCaretMarker(NewSource,FCaretX,FCaretY);
+  NewSource:=StringReplace(NewSource,'{caret}','',[]);
+  AProject.MainFile.SetSourceText(NewSource,false);
+
+  AProject.LazCompilerOptions.UnitOutputDirectory:='lib'+PathDelim+'$(TargetCPU)-$(TargetOS)';
+  AProject.LazCompilerOptions.TargetFilename:='project1';
+  AProject.LazCompilerOptions.Win32GraphicApp:=false;
+end;
+
+function TProjectStaticLibraryDescriptor.CreateStartFiles(AProject: TLazProject): TModalResult;
+var
+  i: Integer;
+  Opts: TLazCompilerOptions;
+begin
+  // set here: the default project options are loaded after InitProject and replace these
+  for i:=0 to AProject.LazBuildModes.Count-1 do
+  begin
+    Opts:=AProject.LazBuildModes.BuildModes[i].LazCompilerOptions;
+    Opts.ExecutableType:=cetLibrary;
+    if Pos('-XA',Opts.CustomOptions)=0 then
+      Opts.CustomOptions:=Trim(Opts.CustomOptions+' -XA');
+  end;
+  if AProject.FileCount>1 then
+    LazarusIDE.DoOpenEditorFile(AProject.Files[1].Filename,-1,-1,
+                                [ofProjectLoading,ofRegularFile]);
+  Result:=LazarusIDE.DoOpenEditorFile(AProject.MainFile.Filename,-1,-1,
+                                      [ofProjectLoading,ofRegularFile]);
+  SetCaretPosInActiveEditor(Point(FCaretX,FCaretY));
+end;
+
+{ TProjectMinimalExecutableDescriptor }
+
+constructor TProjectMinimalExecutableDescriptor.Create;
+begin
+  inherited Create;
+  Name:=ProjDescNameMinimalExecutable;
+  Flags:=Flags-[pfMainUnitHasCreateFormStatements,pfMainUnitHasTitleStatement,pfMainUnitHasScaledStatement]
+              +[pfUseDefaultCompilerOptions];
+end;
+
+function TProjectMinimalExecutableDescriptor.GetLocalizedName: string;
+begin
+  Result:=lisMinimalExecutable;
+end;
+
+function TProjectMinimalExecutableDescriptor.GetLocalizedDescription: string;
+begin
+  Result:=lisMinimalExecutableProgramDescriptor;
+end;
+
+function TProjectMinimalExecutableDescriptor.InitProject(AProject: TLazProject): TModalResult;
+var
+  NewSource: String;
+  MainFile: TLazProjectFile;
+begin
+  Result:=inherited InitProject(AProject);
+
+  MainFile:=AProject.CreateProjectFile('project1.lpr');
+  MainFile.IsPartOfProject:=true;
+  AProject.AddFile(MainFile,false);
+  AProject.MainFileID:=0;
+
+  NewSource:='''
+  program Project1;
+
+  {$mode unleashed}
+  {$entrypoint main}
+
+  {$ifdef LINUX}
+  uses syscall;
+  {$endif}
+
+  {$ifdef WINDOWS}
+  const
+    KERNEL32 = 'kernel32.dll';
+    STD_INPUT_HANDLE = dword(-10);
+    STD_OUTPUT_HANDLE = dword(-11);
+
+  function GetStdHandle(nStdHandle: dword): THandle; stdcall; external KERNEL32 name 'GetStdHandle';
+  function WriteFile(hFile: THandle; lpBuffer: pointer; nNumberOfBytesToWrite: dword; var lpNumberOfBytesWritten: dword; lpOverlapped: pointer): longbool; stdcall; external KERNEL32 name 'WriteFile';
+  function ReadFile(hFile: THandle; lpBuffer: pointer; nNumberOfBytesToRead: dword; var lpNumberOfBytesRead: dword; lpOverlapped: pointer): longbool; stdcall; external KERNEL32 name 'ReadFile';
+  procedure ExitProcess(uExitCode: dword); stdcall; external KERNEL32 name 'ExitProcess';
+
+  procedure print(s: pchar);
+  begin
+    WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), s, length(s), _, nil);
+  end;
+
+  // keeps the console window open when the program is started by double click
+  procedure waitForEnter;
+  var
+    buf: array[256] of ansichar;
+  begin
+    ReadFile(GetStdHandle(STD_INPUT_HANDLE), @buf[0], sizeof(buf), _, nil);
+  end;
+
+  procedure quit(code: dword);
+  begin
+    ExitProcess(code);
+  end;
+  {$endif}
+
+  {$ifdef LINUX}
+  const
+    STDOUT = 1;
+
+  procedure print(s: pchar);
+  begin
+    Do_SysCall(syscall_nr_write, STDOUT, ptrint(s), length(s));
+  end;
+
+  procedure quit(code: dword);
+  begin
+    Do_SysCall(syscall_nr_exit_group, code);
+  end;
+  {$endif}
+
+  // the program starts here: no runtime setup runs before it, so there is
+  // no heap, no writeln and no managed types until rtlInit is called
+  procedure main;
+  begin
+    {caret}print('hello!'#10);
+    {$ifdef WINDOWS}waitForEnter;{$endif}
+    quit(0);
+  end;
+
+  begin
+  end.
+  '''+LineEnding;
+  FindCaretMarker(NewSource,FCaretX,FCaretY);
+  NewSource:=StringReplace(NewSource,'{caret}','',[]);
+  AProject.MainFile.SetSourceText(NewSource,false);
+
+  AProject.LazCompilerOptions.UnitOutputDirectory:='lib'+PathDelim+'$(TargetCPU)-$(TargetOS)';
+  AProject.LazCompilerOptions.TargetFilename:='project1';
+  AProject.LazCompilerOptions.Win32GraphicApp:=false;
+end;
+
+function TProjectMinimalExecutableDescriptor.CreateStartFiles(AProject: TLazProject): TModalResult;
+begin
+  Result:=LazarusIDE.DoOpenEditorFile(AProject.MainFile.Filename,-1,-1,
+                                      [ofProjectLoading,ofRegularFile]);
+  SetCaretPosInActiveEditor(Point(FCaretX,FCaretY));
+end;
+
+{ TProjectWinAPIApplicationDescriptor }
+
+constructor TProjectWinAPIApplicationDescriptor.Create;
+begin
+  inherited Create;
+  Name:=ProjDescNameWinAPIApplication;
+  Flags:=Flags-[pfMainUnitHasCreateFormStatements,pfMainUnitHasTitleStatement,pfMainUnitHasScaledStatement]
+              +[pfUseDefaultCompilerOptions];
+end;
+
+function TProjectWinAPIApplicationDescriptor.GetLocalizedName: string;
+begin
+  Result:=lisWinAPIApplication;
+end;
+
+function TProjectWinAPIApplicationDescriptor.GetLocalizedDescription: string;
+begin
+  Result:=lisWinAPIApplicationProgramDescriptor;
+end;
+
+function TProjectWinAPIApplicationDescriptor.InitProject(AProject: TLazProject): TModalResult;
+var
+  NewSource: String;
+  MainFile: TLazProjectFile;
+begin
+  Result:=inherited InitProject(AProject);
+
+  MainFile:=AProject.CreateProjectFile('project1.lpr');
+  MainFile.IsPartOfProject:=true;
+  AProject.AddFile(MainFile,false);
+  AProject.MainFileID:=0;
+  AProject.UseManifest:=true;
+  (AProject as TProject).ProjResources.XPManifest.DpiAware := xmdaTrue;
+
+  NewSource:='''
+  program Project1;
+
+  {$mode unleashed}
+  {$apptype gui}
+
+  uses Windows;
+
+  const
+    CLASS_NAME = 'MainWindow';
+
+  function windowProc(wnd: HWND; code: UINT; wp: WPARAM; lp: LPARAM): LRESULT; stdcall;
+  begin
+    case code of
+      WM_PAINT: begin
+        var ps: TPaintStruct;
+        var r: TRect;
+        var dc := BeginPaint(wnd, ps);
+        GetClientRect(wnd, r);
+        {caret}DrawText(dc, 'hello!', -1, r, DT_SINGLELINE or DT_CENTER or DT_VCENTER);
+        EndPaint(wnd, ps);
+        exit(0);
+      end;
+      WM_DESTROY: begin
+        PostQuitMessage(0);
+        exit(0);
+      end;
+    end;
+    result := DefWindowProc(wnd, code, wp, lp);
+  end;
+
+  begin
+    var wc := default(TWndClass);
+    wc.style := CS_HREDRAW or CS_VREDRAW;
+    wc.lpfnWndProc := @windowProc;
+    wc.hInstance := HInstance;
+    wc.hCursor := LoadCursor(0, IDC_ARROW);
+    wc.hbrBackground := HBRUSH(COLOR_WINDOW+1);
+    wc.lpszClassName := CLASS_NAME;
+    RegisterClass(wc);
+
+    CreateWindow(CLASS_NAME, 'Window', WS_OVERLAPPEDWINDOW or WS_VISIBLE, CW_USEDEFAULT, CW_USEDEFAULT, 640, 400, 0, 0, HInstance, nil);
+
+    var m: TMsg;
+    while GetMessage(m, 0, 0, 0) do begin
+      TranslateMessage(m);
+      DispatchMessage(m);
+    end;
+  end.
+  '''+LineEnding;
+  FindCaretMarker(NewSource,FCaretX,FCaretY);
+  NewSource:=StringReplace(NewSource,'{caret}','',[]);
+  AProject.MainFile.SetSourceText(NewSource,false);
+
+  AProject.LazCompilerOptions.UnitOutputDirectory:='lib'+PathDelim+'$(TargetCPU)-$(TargetOS)';
+  AProject.LazCompilerOptions.TargetFilename:='project1';
+  AProject.LazCompilerOptions.Win32GraphicApp:=true;
+end;
+
+function TProjectWinAPIApplicationDescriptor.CreateStartFiles(AProject: TLazProject): TModalResult;
+begin
+  Result:=LazarusIDE.DoOpenEditorFile(AProject.MainFile.Filename,-1,-1,
+                                      [ofProjectLoading,ofRegularFile]);
+  SetCaretPosInActiveEditor(Point(FCaretX,FCaretY));
 end;
 
 end.

@@ -5124,6 +5124,15 @@ resourcestring
   lisCustomProgramProgramDescriptor = 'A Custom Free Pascal program.';
   lisLibraryProgramDescriptor = 'A Free Pascal shared library (.dll under Windows,'
     +' .so under Linux, .dylib under macOS).';
+  lisMinimalExecutable = 'Minimal Executable';
+  lisMinimalExecutableProgramDescriptor = 'A program with its own entry point and'
+    +' no runtime startup. A few KB on Windows.';
+  lisStaticLibrary = 'Static Library';
+  lisStaticLibraryProgramDescriptor = 'A library built into one .a archive that a C,'
+    +' C++, Rust or Pascal program links directly. Comes with a C host program.';
+  lisWinAPIApplication = 'Windows API Application';
+  lisWinAPIApplicationProgramDescriptor = 'A window built on the Windows API alone,'
+    +' without the LCL.';
 
   lisNPCreateANewProject = 'Create a new project';
   lisOIFChooseABaseClassForTheFavoriteProperty = 'Choose a base class for the favorite property "%s".';
