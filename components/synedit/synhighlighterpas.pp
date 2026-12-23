@@ -193,7 +193,8 @@ type
                           //   contextual "readonly"/"writeonly" directive
 
     tsInMultiLineStingDQ,   //  Multi line double quoted string
-    tsInMultiLineStingTick  //  Multi line backtick string
+    tsInMultiLineStingTick, //  Multi line backtick string
+    tsInMultiLineStingQuote //  Multi line string in an odd count of 3 or more quotes
   );
 
   TTokenStates = set of TTokenState;
@@ -656,6 +657,7 @@ type
     FSpecializeBracketNestLevel: integer;
     FTokenState: TTokenState;
     FInInlineVarStmt: Boolean;
+    FQuoteBlockLen: Integer;
     FMatchCondBits: Cardinal; (* One bit per open "case" fold, bit 0 = outermost: set if
                                 the cfbtCase fold at that depth is a condition
                                 form "match" (no "of"). Its branches are boolean
@@ -711,6 +713,7 @@ type
     // set by `var` inside a statement block; cleared by `;` or `:=`
     // so `:` is treated as a type intro and `^T` as a pointer type
     property InInlineVarStmt: Boolean read FInInlineVarStmt write FInInlineVarStmt;
+    property QuoteBlockLen: Integer read FQuoteBlockLen write FQuoteBlockLen;
     property AtExpressionStart: Boolean read FAtExpressionStart write FAtExpressionStart;
   end;
 
@@ -1074,6 +1077,8 @@ type
     procedure BraceOpenProc;
     procedure BacktickProc;
     procedure BacktickContinueProc;
+    function QuoteBlockOpenProc: Boolean;
+    procedure QuoteBlockContinueProc;
     procedure ColonProc;
     procedure GreaterProc;
     procedure CRProc;
@@ -6684,11 +6689,69 @@ begin
     dec(Run);
 end;
 
+// an odd run of 3 or more quotes that ends its line opens a multi line string
+function TSynPasSyn.QuoteBlockOpenProc: Boolean;
+var
+  n, p: Integer;
+begin
+  Result := False;
+  n := 0;
+  while LinePtr[Run + n] = '''' do
+    inc(n);
+  if (n < 3) or not odd(n) then
+    exit;
+  p := Run + n;
+  while LinePtr[p] in [' ', #9] do
+    inc(p);
+  if not (LinePtr[p] in [#0, #10, #13]) then
+    exit;
+
+  Result := True;
+  fTokenID := tkString;
+  if reStringSingle in FRequiredStates then
+    FCustomCommentTokenMarkup := FPasAttributesMod[attribStringSingle];
+  FNextTokenState := tsInMultiLineStingQuote;
+  FLastTokenState := tsInMultiLineStingQuote;
+  PasCodeFoldRange.QuoteBlockLen := n;
+  Run := p;
+end;
+
+procedure TSynPasSyn.QuoteBlockContinueProc;
+var
+  n, p: Integer;
+begin
+  fTokenID := tkString;
+  if reStringSingle in FRequiredStates then
+    FCustomCommentTokenMarkup := FPasAttributesMod[attribStringSingle];
+  FNextTokenState := FTokenState;
+
+  if Run = 0 then begin
+    p := 0;
+    while LinePtr[p] in [' ', #9] do
+      inc(p);
+    n := 0;
+    while LinePtr[p + n] = '''' do
+      inc(n);
+    if n >= PasCodeFoldRange.QuoteBlockLen then begin
+      Run := p + PasCodeFoldRange.QuoteBlockLen;
+      PasCodeFoldRange.QuoteBlockLen := 0;
+      FNextTokenState := tsNone;
+      FTokenState := tsNone;
+      exit;
+    end;
+  end;
+
+  while not (LinePtr[Run] in [#0, #10, #13]) do
+    inc(Run);
+end;
+
 procedure TSynPasSyn.StringProc;
 var
   IsInWord, WasInWord, ct, WasInString: Boolean;
   tfb: TPascalCodeFoldBlockType;
 begin
+  if (not FInString) and QuoteBlockOpenProc then
+    exit;
   fTokenID := tkString;
   if reStringSingle in FRequiredStates then
     FCustomCommentTokenMarkup := FPasAttributesMod[attribStringSingle];
@@ -7197,6 +7260,9 @@ begin
   if (FTokenState = tsInMultiLineStingTick) then
     BacktickContinueProc
   else
+  if (FTokenState = tsInMultiLineStingQuote) then
+    QuoteBlockContinueProc
+  else
   case LinePtr[Run] of
      #0: NullProc;
     #10: LFProc;
@@ -7491,7 +7557,8 @@ begin
          (lafPastEOL in FPasAttributes[attribComment].Features)
       then
         x2 := MaxInt;
-      if (Result = FPasAttributes[attribString]) and (FLastTokenState = tsInMultiLineStingDQ) and
+      if (Result = FPasAttributes[attribString]) and
+         (FLastTokenState in [tsInMultiLineStingDQ, tsInMultiLineStingQuote]) and
          (lafPastEOL in FPasAttributes[attribString].Features)
       then
         x2 := MaxInt;
@@ -7815,7 +7882,7 @@ begin
       Result := Merge(FPasAttributes[attribString], FPasAttributesMod[attribStringBacktick]);
   end
   else
-  if FLastTokenState = tsInMultiLineStingDQ then begin
+  if FLastTokenState in [tsInMultiLineStingDQ, tsInMultiLineStingQuote] then begin
     if lafPastEOL in FPasAttributes[attribString].Features then
       Result := FPasAttributes[attribString];
   end
@@ -9666,6 +9733,7 @@ begin
   FPasFoldFixLevel := 0;
   FTokenState := tsNone;
   FInInlineVarStmt := False;
+  FQuoteBlockLen := 0;
   FMatchCondBits := 0;
   FAtExpressionStart := False;
   FExprFoldCount := 0;
@@ -9692,6 +9760,7 @@ begin
     FLastLineCodeFoldLevelFix := TSynPasSynRange(Src).FLastLineCodeFoldLevelFix;
     FPasFoldFixLevel := TSynPasSynRange(Src).FPasFoldFixLevel;
     FInInlineVarStmt := TSynPasSynRange(Src).FInInlineVarStmt;
+    FQuoteBlockLen := TSynPasSynRange(Src).FQuoteBlockLen;
     FMatchCondBits := TSynPasSynRange(Src).FMatchCondBits;
     FAtExpressionStart := TSynPasSynRange(Src).FAtExpressionStart;
     FExprFoldCount := TSynPasSynRange(Src).FExprFoldCount;
