@@ -39,7 +39,7 @@ end;
 | `ShowShortcuts` | `boolean` | `true` |  |
 | `ShowCategories` | `boolean` | `true` | the category names are shown |
 | `Font` | `TFont` | | the font of the search box where the command is typed |
-| `PopupFont` | `TFont` | | the font of the popup |
+| `PopupFont` | `TFont` | | the font of the list; left alone, the list takes `Font` |
 
 ## Events
 

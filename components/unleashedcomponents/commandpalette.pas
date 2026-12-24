@@ -40,6 +40,7 @@ type
     FCommands: TStringList; // name = tag
     FFont: TFont;
     FPopupFont: TFont;
+    FPopupFontSet: boolean;
     FForm: TDropPopup;
     FEdit: TEdit;
     FList: TListBox;
@@ -82,8 +83,8 @@ type
     property ShowCategories: boolean read FShowCategories write FShowCategories default true;
     // font of the search box where the command is typed
     property Font: TFont read FFont write setFont;
-    // font of the listbox
-    property PopupFont: TFont read FPopupFont write setPopupFont;
+    // font of the list; left alone, the list takes Font
+    property PopupFont: TFont read FPopupFont write setPopupFont stored FPopupFontSet;
     // a command picked; the actions run themselves before this
     property OnExecute: TCommandEvent read FOnExecute write FOnExecute;
     // more names to offer, collected every time the palette opens
@@ -202,7 +203,7 @@ begin
   FEdit.OnKeyDown := @editKeyDown;
   FList := TListBox.Create(FForm);
   FList.Parent := FForm;
-  FList.Font.Assign(FPopupFont);
+  FList.Font.Assign(if FPopupFontSet then FPopupFont else FFont);
   FList.BorderStyle := bsNone;
   FList.Style := lbOwnerDrawFixed;
   FList.OnClick := @listClick;
@@ -214,7 +215,6 @@ procedure TCommandPalette.Show;
 begin
   if csDesigning in ComponentState then exit;
   buildForm;
-
   var pad := ControlPaint.scaled(FForm, 8);
   FForm.ClientWidth := ControlPaint.scaled(FForm, FWidth);
   FEdit.HandleNeeded;
@@ -222,6 +222,7 @@ begin
   var editHeight := 0;
   FEdit.GetPreferredSize(editWidth, editHeight, true);
   FEdit.SetBounds(pad, pad, FForm.ClientWidth-pad*2, editHeight);
+  FForm.Canvas.Font := FList.Font;
   FList.ItemHeight := FForm.Canvas.TextHeight('Hg')+ControlPaint.scaled(FForm, 10);
   FList.SetBounds(pad, FEdit.Top+FEdit.Height+ControlPaint.scaled(FForm, 6), FForm.ClientWidth-pad*2, 0);
   FEdit.Text := '';
@@ -344,10 +345,12 @@ end;
 procedure TCommandPalette.fontChanged(Sender: TObject);
 begin
   if FEdit <> nil then FEdit.Font.Assign(FFont);
+  if (FList <> nil) and not FPopupFontSet then FList.Font.Assign(FFont);
 end;
 
 procedure TCommandPalette.popupFontChanged(Sender: TObject);
 begin
+  FPopupFontSet := true;
   if FList <> nil then FList.Font.Assign(FPopupFont);
 end;
 
