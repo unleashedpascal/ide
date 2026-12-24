@@ -38,12 +38,18 @@ type
     FPlaceholder: string;
     FShowShortcuts, FShowCategories: boolean;
     FCommands: TStringList; // name = tag
+    FFont: TFont;
+    FPopupFont: TFont;
     FForm: TDropPopup;
     FEdit: TEdit;
     FList: TListBox;
     FOnExecute: TCommandEvent;
     FOnCollect: TCollectCommandsEvent;
     procedure setActionList(value: TCustomActionList);
+    procedure setFont(value: TFont);
+    procedure fontChanged(Sender: TObject);
+    procedure setPopupFont(value: TFont);
+    procedure popupFontChanged(Sender: TObject);
     procedure keyBefore(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure buildForm;
     procedure fill;
@@ -74,6 +80,10 @@ type
     property Placeholder: string read FPlaceholder write FPlaceholder;
     property ShowShortcuts: boolean read FShowShortcuts write FShowShortcuts default true;
     property ShowCategories: boolean read FShowCategories write FShowCategories default true;
+    // font of the search box where the command is typed
+    property Font: TFont read FFont write setFont;
+    // font of the listbox
+    property PopupFont: TFont read FPopupFont write setPopupFont;
     // a command picked; the actions run themselves before this
     property OnExecute: TCommandEvent read FOnExecute write FOnExecute;
     // more names to offer, collected every time the palette opens
@@ -96,6 +106,10 @@ begin
   FShowShortcuts := true;
   FShowCategories := true;
   FCommands := TStringList.Create;
+  FFont := TFont.Create;
+  FFont.OnChange := @fontChanged;
+  FPopupFont := TFont.Create;
+  FPopupFont.OnChange := @popupFontChanged;
   if not (csDesigning in ComponentState) then Application.AddOnKeyDownBeforeHandler(@keyBefore);
 end;
 
@@ -103,6 +117,8 @@ destructor TCommandPalette.Destroy;
 begin
   if not (csDesigning in ComponentState) then Application.RemoveOnKeyDownBeforeHandler(@keyBefore);
   FCommands.Free;
+  FFont.Free;
+  FPopupFont.Free;
   FForm.Free;
   inherited Destroy;
 end;
@@ -180,11 +196,13 @@ begin
   FForm.OnDismiss := @formDismiss;
   FEdit := TEdit.Create(FForm);
   FEdit.Parent := FForm;
+  FEdit.Font.Assign(FFont);
   FEdit.TextHint := FPlaceholder;
   FEdit.OnChange := @editChange;
   FEdit.OnKeyDown := @editKeyDown;
   FList := TListBox.Create(FForm);
   FList.Parent := FForm;
+  FList.Font.Assign(FPopupFont);
   FList.BorderStyle := bsNone;
   FList.Style := lbOwnerDrawFixed;
   FList.OnClick := @listClick;
@@ -196,6 +214,7 @@ procedure TCommandPalette.Show;
 begin
   if csDesigning in ComponentState then exit;
   buildForm;
+
   var pad := ControlPaint.scaled(FForm, 8);
   FForm.ClientWidth := ControlPaint.scaled(FForm, FWidth);
   FEdit.HandleNeeded;
@@ -310,6 +329,26 @@ procedure TCommandPalette.Notification(AComponent: TComponent; Operation: TOpera
 begin
   inherited Notification(AComponent, Operation);
   if (Operation = opRemove) and (AComponent = FActionList) then FActionList := nil;
+end;
+
+procedure TCommandPalette.setFont(value: TFont);
+begin
+  FFont.Assign(value);
+end;
+
+procedure TCommandPalette.setPopupFont(value: TFont);
+begin
+  FPopupFont.Assign(value);
+end;
+
+procedure TCommandPalette.fontChanged(Sender: TObject);
+begin
+  if FEdit <> nil then FEdit.Font.Assign(FFont);
+end;
+
+procedure TCommandPalette.popupFontChanged(Sender: TObject);
+begin
+  if FList <> nil then FList.Font.Assign(FPopupFont);
 end;
 
 procedure TCommandPalette.setActionList(value: TCustomActionList);

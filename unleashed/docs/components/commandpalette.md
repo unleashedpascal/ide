@@ -38,6 +38,8 @@ end;
 | `Placeholder` | `string` |  |  |
 | `ShowShortcuts` | `boolean` | `true` |  |
 | `ShowCategories` | `boolean` | `true` | the category names are shown |
+| `Font` | `TFont` | | the font of the search box where the command is typed |
+| `PopupFont` | `TFont` | | the font of the popup |
 
 ## Events
 
