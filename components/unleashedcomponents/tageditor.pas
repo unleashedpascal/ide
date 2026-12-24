@@ -168,7 +168,7 @@ type
 implementation
 
 uses
-  Math;
+  Math, LazUTF8;
 
 constructor TTagEditor.Create(AOwner: TComponent);
 begin
@@ -383,7 +383,7 @@ end;
 function TTagEditor.indexOfTag(const tag: string): integer;
 begin
   result := -1;
-  for var i := 0 to FTags.Count-1 do if (FCaseSensitive and (FTags[i] = tag)) or (not FCaseSensitive and SameText(FTags[i], tag)) then exit(i);
+  for var i := 0 to FTags.Count-1 do if (FCaseSensitive and (FTags[i] = tag)) or (not FCaseSensitive and (UTF8CompareText(FTags[i], tag) = 0)) then exit(i);
 end;
 
 function TTagEditor.AddTag(const tag: string): boolean;

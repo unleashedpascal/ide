@@ -85,7 +85,7 @@ type
 implementation
 
 uses
-  Math, Masks, LCLType, DateUtils;
+  Math, Masks, LCLType, DateUtils, LazUTF8;
 
 const
   HIDDEN_ATTR = $2; // the hidden attribute where the system has one
@@ -234,12 +234,12 @@ begin
       if FindFirst(pb, faAnyFile, info) = 0 then begin sb := info.Size; FindClose(info); end;
       result := CompareValue(sa, sb);
     end;
-    2: result := CompareText(Cells[2, rowA], Cells[2, rowB]);
-    3: result := CompareText(Cells[3, rowA], Cells[3, rowB]);
+    2: result := UTF8CompareText(Cells[2, rowA], Cells[2, rowB]);
+    3: result := UTF8CompareText(Cells[3, rowA], Cells[3, rowB]);
   else
-    result := CompareText(a, b);
+    result := UTF8CompareText(a, b);
   end;
-  if result = 0 then result := CompareText(a, b);
+  if result = 0 then result := UTF8CompareText(a, b);
 end;
 
 function TFileList.typeColor(const name: string; isFolder: boolean): TColor;

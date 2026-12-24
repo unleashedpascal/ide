@@ -276,7 +276,7 @@ type
 implementation
 
 uses
-  Math, StrUtils;
+  Math, StrUtils, LazUTF8;
 
 { TDataColumn }
 
@@ -580,9 +580,9 @@ end;
 function TDataTable.matches(row: integer): boolean;
 begin
   if FFilter = '' then exit(true);
-  var needle := LowerCase(FFilter);
-  if (FFilterColumn >= 0) and (FFilterColumn < FColumns.Count) then exit(Pos(needle, LowerCase(getCell(FFilterColumn, row))) > 0);
-  for var c := 0 to FColumns.Count-1 do if Pos(needle, LowerCase(getCell(c, row))) > 0 then exit(true);
+  var needle := UTF8LowerCase(FFilter);
+  if (FFilterColumn >= 0) and (FFilterColumn < FColumns.Count) then exit(Pos(needle, UTF8LowerCase(getCell(FFilterColumn, row))) > 0);
+  for var c := 0 to FColumns.Count-1 do if Pos(needle, UTF8LowerCase(getCell(c, row))) > 0 then exit(true);
   result := false;
 end;
 

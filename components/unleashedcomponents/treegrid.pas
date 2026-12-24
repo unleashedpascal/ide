@@ -308,7 +308,7 @@ type
 implementation
 
 uses
-  Math;
+  Math, LazUTF8;
 
 { TTreeGridColumn }
 
@@ -788,7 +788,7 @@ function TTreeGrid.Find(const text: string; column: integer): TTreeGridNode;
   begin
     result := nil;
     for var i := 0 to node.Count-1 do begin
-      if SameText(cellText(node.Children[i], column), text) then exit(node.Children[i]);
+      if UTF8CompareText(cellText(node.Children[i], column), text) = 0 then exit(node.Children[i]);
       result := walk(node.Children[i]);
       if result <> nil then exit;
     end;

@@ -93,7 +93,7 @@ type
 implementation
 
 uses
-  Math, LCLProc, lazutf8;
+  Math, LCLProc, LazUTF8;
 
 { TCommandPalette }
 

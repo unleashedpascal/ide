@@ -725,7 +725,7 @@ end;
 function TChatParticipants.Find(const name: string): TChatParticipant;
 begin
   for var i := 0 to Count-1 do
-    if SameText(Items[i].FName, name) then exit(Items[i]);
+    if UTF8CompareText(Items[i].FName, name) = 0 then exit(Items[i]);
   result := nil;
 end;
 
@@ -1356,7 +1356,7 @@ end;
 function TChatView.EnsureParticipant(const name: string): TChatParticipant;
 begin
   result := FParticipants.Find(name);
-  if result = nil then result := FParticipants.AddParticipant(name, (FOwnName <> '') and SameText(name, FOwnName));
+  if result = nil then result := FParticipants.AddParticipant(name, (FOwnName <> '') and (UTF8CompareText(name, FOwnName) = 0));
 end;
 
 function TChatView.selfName: string;
@@ -1370,8 +1370,8 @@ end;
 function TChatView.IsSelf(const name: string): boolean;
 begin
   var p := FParticipants.Find(name);
-  if p <> nil then exit(p.FIsSelf or ((FOwnName <> '') and SameText(name, FOwnName)));
-  result := (FOwnName <> '') and SameText(name, FOwnName);
+  if p <> nil then exit(p.FIsSelf or ((FOwnName <> '') and (UTF8CompareText(name, FOwnName) = 0)));
+  result := (FOwnName <> '') and (UTF8CompareText(name, FOwnName) = 0);
 end;
 
 function TChatView.shownNameOf(const name: string): string;
@@ -1652,7 +1652,7 @@ begin
       y := m.FSeparator.Bottom;
       prev := nil;
     end;
-    var grouped := FBubbles.FGroupMessages and (prev <> nil) and SameText(m.FSender, prev.FSender) and (Abs(m.FTime-prev.FTime)*1440 <= FBubbles.FGroupInterval);
+    var grouped := FBubbles.FGroupMessages and (prev <> nil) and (UTF8CompareText(m.FSender, prev.FSender) = 0) and (Abs(m.FTime-prev.FTime)*1440 <= FBubbles.FGroupInterval);
     if grouped then begin
       m.FGroupFirst := false;
       prev.FGroupLast := false;

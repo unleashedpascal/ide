@@ -118,6 +118,9 @@ type
 
 implementation
 
+uses
+  LazUTF8;
+
 { TShortcutItem }
 
 constructor TShortcutItem.Create(ACollection: TCollection);
@@ -177,7 +180,7 @@ end;
 
 function TShortcutItems.ByName(const name: string): TShortcutItem;
 begin
-  for var i := 0 to Count-1 do if SameText(Items[i].Name, name) then exit(Items[i]);
+  for var i := 0 to Count-1 do if UTF8CompareText(Items[i].Name, name) = 0 then exit(Items[i]);
   result := nil;
 end;
 

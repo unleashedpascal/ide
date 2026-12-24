@@ -191,7 +191,7 @@ type
 implementation
 
 uses
-  Math, LCLIntf, ControlPaint;
+  Math, LCLIntf, LazUTF8, ControlPaint;
 
 { TSuggestPopup }
 
@@ -271,8 +271,8 @@ end;
 
 function TSuggestEdit.matches(const candidate, typed: string): boolean;
 begin
-  var c := if FCaseSensitive then candidate else LowerCase(candidate);
-  var t := if FCaseSensitive then typed else LowerCase(typed);
+  var c := if FCaseSensitive then candidate else UTF8LowerCase(candidate);
+  var t := if FCaseSensitive then typed else UTF8LowerCase(typed);
   match FMatch of
     smPrefix: result := Pos(t, c) = 1;
     smContains: result := Pos(t, c) > 0;
@@ -414,7 +414,7 @@ begin
   var y := ARect.Top+(ARect.Height-canvas.TextHeight('Hg')) div 2;
   var typed := self.Text;
   var at := 0;
-  if FHighlightMatch and (typed <> '') then at := Pos(if FCaseSensitive then typed else LowerCase(typed), if FCaseSensitive then item else LowerCase(item));
+  if FHighlightMatch and (typed <> '') then at := UTF8Pos(if FCaseSensitive then typed else UTF8LowerCase(typed), if FCaseSensitive then item else UTF8LowerCase(item));
   canvas.Font.Color := ink;
   var plain := canvas.Font.Style;
   var piece := procedure(const s: string; marked: boolean)
@@ -426,9 +426,9 @@ begin
   end;
   if at = 0 then piece(item, false)
   else begin
-    piece(Copy(item, 1, at-1), false);
-    piece(Copy(item, at, length(typed)), true);
-    piece(Copy(item, at+length(typed), MaxInt), false);
+    piece(UTF8Copy(item, 1, at-1), false);
+    piece(UTF8Copy(item, at, UTF8Length(typed)), true);
+    piece(UTF8Copy(item, at+UTF8Length(typed), MaxInt), false);
   end;
   canvas.Font.Style := plain;
   canvas.Brush.Style := bsSolid;

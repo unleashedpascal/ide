@@ -179,7 +179,7 @@ type
 implementation
 
 uses
-  Math;
+  Math, StrUtils, LazUTF8;
 
 { TFontList }
 
@@ -468,7 +468,7 @@ function TFontComboBox.rowOf(const name: string): integer;
 begin
   result := -1;
   for var i := 0 to FRows.Count-1 do
-    if SameText(FRows[i], name) then exit(i);
+    if UTF8CompareText(FRows[i], name) = 0 then exit(i);
 end;
 
 procedure TFontComboBox.moveCursor(delta: integer);
@@ -498,13 +498,14 @@ end;
 function TFontComboBox.findTyped(list: TStrings; first: integer): integer;
 begin
   for var i := first to list.Count-1 do
-    if SameText(Copy(list[i], 1, length(FTyped)), FTyped) then exit(i);
+    if UTF8StartsText(FTyped, list[i]) then exit(i);
   result := -1;
-  if (length(FTyped) < 2) or (FTyped <> StringOfChar(FTyped[1], length(FTyped))) then exit;
+  var letter := UTF8Copy(FTyped, 1, 1);
+  if (UTF8Length(FTyped) < 2) or (FTyped <> DupeString(letter, UTF8Length(FTyped))) then exit;
   var current := if DroppedDown then FCursorRow else list.IndexOf(FFontName);
   for var pass := 0 to 1 do
     for var i := (if pass = 0 then Max(current+1, first) else first) to list.Count-1 do
-      if SameText(Copy(list[i], 1, 1), FTyped[1]) then exit(i);
+      if UTF8StartsText(letter, list[i]) then exit(i);
 end;
 
 procedure TFontComboBox.pickRow(row: integer);

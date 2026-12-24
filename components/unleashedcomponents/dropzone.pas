@@ -125,7 +125,7 @@ type
 implementation
 
 uses
-  Math{$ifdef WINDOWS}, ShellAPI{$endif};
+  Math, LazUTF8{$ifdef WINDOWS}, ShellAPI{$endif};
 
 constructor TDropZone.Create(AOwner: TComponent);
 begin
@@ -178,9 +178,9 @@ begin
   result := true;
   if DirectoryExists(fileName) then exit(FFolders);
   if FExtensions = '' then exit;
-  var ext := LowerCase(ExtractFileExt(fileName));
+  var ext := UTF8LowerCase(ExtractFileExt(fileName));
   for var e in FExtensions.Split([';', ',', ' '], TStringSplitOptions.ExcludeEmpty) do begin
-    var want := LowerCase(Trim(e));
+    var want := UTF8LowerCase(Trim(e));
     if (want <> '') and (want[1] <> '.') then want := '.'+want;
     if want = ext then exit;
   end;
