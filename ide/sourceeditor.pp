@@ -6080,6 +6080,8 @@ begin
     // Navigating with mousebuttons between editors (eg jump history on btn 4/5)
     // can trigger the old editor to be refocused (while not visible)
   end;
+  if SourceNotebook.Parent <> nil then
+    Manager.DoWindowFocused(SourceNotebook);
 end;
 
 procedure TSourceEditor.EditorActivateSyncro(Sender: TObject);
