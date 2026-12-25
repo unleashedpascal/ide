@@ -676,7 +676,7 @@ var
 
 const
   DefaultIconFit: TIconFit = (Enabled: true; Strength: 100; MinContrast: 30; MaxLightness: 88;
-    DisabledContrast: 45; DisabledSaturation: 40);
+    DisabledContrast: 30; DisabledSaturation: 15);
 
 type
   TLazarusIDEBootHandlerType = (
