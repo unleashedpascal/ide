@@ -36,10 +36,11 @@ type
     procedure setColor(index: integer; value: TColor);
     function getShift(index: integer): integer;
     procedure setShift(index: integer; value: integer);
+    procedure setSeed(const value: TThemeSeed);
   public
     constructor Create(owner: TAppTheme);
     procedure Assign(Source: TPersistent); override;
-    property Seed: TThemeSeed read FSeed write FSeed;
+    property Seed: TThemeSeed read FSeed write setSeed;
   published
     // forms, panels, buttons and tool bars
     property Surface: TColor index 0 read getColor write setColor;
@@ -200,6 +201,7 @@ type
     FActive: boolean;
     FPreset: TThemePreset;
     FCustom: TThemeColors;
+    FHasCustom: boolean;
     FIconFit: TIconFitting;
     FEffects: TThemeEffectSettings;
     FShift: TThemeShift;
@@ -218,6 +220,7 @@ type
     procedure applyRendering;
     procedure formCreated(Sender: TObject; Form: TCustomForm);
     function customStored: boolean;
+    procedure customChanging;
     procedure customChanged;
     procedure iconFitChanged;
     procedure systemChanged;
@@ -246,8 +249,8 @@ type
     // false keeps the stock look whatever the preset says
     property Active: boolean read FActive write setActive default true;
     property Preset: TThemePreset read FPreset write setPreset default tpSystem;
-    // the seed of the look; picking a preset fills it with the seed of that
-    // preset, so a custom look starts from the preset it is closest to
+    // the seed of the custom look, kept while a preset is on screen; a change
+    // made under a preset starts from the seed of that preset
     property Custom: TThemeColors read FCustom write setCustom stored customStored;
     property IconFit: TIconFitting read FIconFit write setIconFit;
     property Effects: TThemeEffectSettings read FEffects write setEffects;
@@ -342,6 +345,12 @@ begin
   end else inherited Assign(Source);
 end;
 
+procedure TThemeColors.setSeed(const value: TThemeSeed);
+begin
+  FSeed := value;
+  FOwner.customChanged;
+end;
+
 function TThemeColors.getColor(index: integer): TColor;
 begin
   match index of
@@ -356,6 +365,7 @@ end;
 procedure TThemeColors.setColor(index: integer; value: TColor);
 begin
   if getColor(index) = value then exit;
+  FOwner.customChanging;
   match index of
     0: FSeed.Surface := value;
     1: FSeed.Text := value;
@@ -379,6 +389,7 @@ begin
     exit;
   end;
   if FSeed.FieldLightness = value then exit;
+  FOwner.customChanging;
   FSeed.FieldLightness := value;
   FOwner.customChanged;
 end;
@@ -668,8 +679,6 @@ end;
 procedure TAppTheme.Loaded;
 begin
   inherited Loaded;
-  // a preset not stored with its seed gets the seed back
-  if FPreset <> tpCustom then FCustom.FSeed := seedOf(presetPalette(resolved));
   Apply;
 end;
 
@@ -784,7 +793,6 @@ procedure TAppTheme.setPreset(value: TThemePreset);
 begin
   if FPreset = value then exit;
   FPreset := value;
-  if value <> tpCustom then FCustom.FSeed := seedOf(presetPalette(resolved));
   Apply;
 end;
 
@@ -800,11 +808,17 @@ end;
 
 function TAppTheme.customStored: boolean;
 begin
-  result := FPreset = tpCustom;
+  result := FHasCustom or (FPreset = tpCustom);
+end;
+
+procedure TAppTheme.customChanging;
+begin
+  if (FPreset <> tpCustom) and not (csLoading in ComponentState) then FCustom.FSeed := seedOf(presetPalette(resolved));
 end;
 
 procedure TAppTheme.customChanged;
 begin
+  FHasCustom := true;
   // the seed streams in after the preset, which stays what the form says
   if not (csLoading in ComponentState) then FPreset := tpCustom;
   Apply;

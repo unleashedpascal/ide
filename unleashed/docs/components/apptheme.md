@@ -31,7 +31,7 @@ end;
 |---|---|---|---|
 | `Active` | `boolean` | `true` | false keeps the stock look whatever the preset says |
 | `Preset` | `TThemePreset` | `tpSystem` | tpNone keeps the stock look of the widgetset; tpSystem picks the light or the dark look after the desktop setting; tpCustom grows the look from Custom |
-| `Custom` | `TThemeColors` |  | the seed of the look; picking a preset fills it with the seed of that preset, so a custom look starts from the preset it is closest to |
+| `Custom` | `TThemeColors` |  | the seed of the custom look, kept while a preset is on screen; a change made under a preset starts from the seed of that preset |
 | `IconFit` | `TIconFitting` |  |  |
 | `Effects` | `TThemeEffectSettings` |  |  |
 | `Shift` | `TThemeShift` |  |  |
