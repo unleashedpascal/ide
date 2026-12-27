@@ -49,6 +49,8 @@ type
     FUps, FDowns: array of TButton;
     FPreview: TThemeSwitch;
     FNote: TLabel;
+    FPage: TPanel;
+    FList: TScrollBox;
     FFilling: boolean;
     procedure build;
     procedure stack(page: TWinControl; var prev: TControl; c: TControl; space: integer);
@@ -63,6 +65,8 @@ type
     procedure iconDraw(Control: TWinControl; Index: Integer; ARect: TRect; State: TOwnerDrawState);
     procedure updatePreview;
     procedure writeItems(items: TThemeSwitchItems);
+  protected
+    procedure DoShow; override;
   public
     constructor CreateFor(switch: TThemeSwitch);
     // the rows into the themes of the switch
@@ -112,7 +116,7 @@ procedure drawGlyphLine(canvas: TCanvas; const r: TRect; glyph: TThemeGlyph; con
 implementation
 
 uses
-  Math, TypInfo, ControlPaint;
+  Math, TypInfo, LCLIntf, ControlPaint;
 
 resourcestring
   CAPTION_CHOICE = 'Themes of %s';
@@ -225,13 +229,13 @@ begin
   BorderStyle := bsDialog;
   AutoSize := true;
   // the columns at 96 dpi
-  var checkW := Scale96ToScreen(140);
-  var iconW := Scale96ToScreen(170);
-  var captionW := Scale96ToScreen(190);
-  var orderW := Scale96ToScreen(56);
-  var gap := Scale96ToScreen(8);
-  var margin := Scale96ToScreen(12);
-  var rowH := Scale96ToScreen(30);
+  var checkW := 140;
+  var iconW := 170;
+  var captionW := 190;
+  var orderW := 56;
+  var gap := 8;
+  var margin := 12;
+  var rowH := 30;
   var totalW := checkW+iconW+captionW+orderW*2+gap*4;
 
   var prev: TControl := nil;
@@ -240,6 +244,7 @@ begin
   page.BevelOuter := bvNone;
   page.AutoSize := true;
   page.BorderSpacing.Around := margin;
+  FPage := page;
 
   var intro := TLabel.Create(self);
   intro.Parent := page;
@@ -254,7 +259,7 @@ begin
   var header := TPanel.Create(self);
   header.Parent := page;
   header.BevelOuter := bvNone;
-  header.SetBounds(0, 0, totalW, Scale96ToScreen(20));
+  header.SetBounds(0, 0, totalW, 20);
   stack(page, prev, header, gap);
   var titles: array of string := [HEADER_THEME, HEADER_ICON, HEADER_CAPTION, HEADER_ORDER];
   var widths: array of integer := [checkW, iconW, captionW, orderW*2+gap];
@@ -271,6 +276,12 @@ begin
   end;
 
   var n := length(FRows);
+  FList := TScrollBox.Create(self);
+  FList.Parent := page;
+  FList.BorderStyle := bsNone;
+  FList.HorzScrollBar.Visible := false;
+  FList.SetBounds(0, 0, totalW, n*rowH);
+  stack(page, prev, FList, 0);
   SetLength(FChecks, n);
   SetLength(FIcons, n);
   SetLength(FCaptions, n);
@@ -278,10 +289,9 @@ begin
   SetLength(FDowns, n);
   for var k := 0 to n-1 do begin
     var row := TPanel.Create(self);
-    row.Parent := page;
+    row.Parent := FList;
     row.BevelOuter := bvNone;
-    row.SetBounds(0, 0, totalW, rowH);
-    stack(page, prev, row, 0);
+    row.SetBounds(0, k*rowH, totalW, rowH);
     var check := TCheckBox.Create(self);
     check.Parent := row;
     check.Left := 0;
@@ -293,7 +303,7 @@ begin
     var icons := TComboBox.Create(self);
     icons.Parent := row;
     icons.Style := csOwnerDrawFixed;
-    icons.ItemHeight := Scale96ToScreen(20);
+    icons.ItemHeight := 20;
     for var g := low(TThemeGlyph) to high(TThemeGlyph) do icons.Items.Add(glyphCaption(g));
     icons.Left := checkW+gap;
     icons.Width := iconW;
@@ -313,7 +323,7 @@ begin
     var up := TButton.Create(self);
     up.Parent := row;
     up.Caption := BUTTON_UP;
-    up.SetBounds(checkW+iconW+captionW+gap*3, 0, orderW, Scale96ToScreen(24));
+    up.SetBounds(checkW+iconW+captionW+gap*3, 0, orderW, 24);
     up.AnchorVerticalCenterTo(row);
     up.OnClick := @upClicked;
     up.Tag := k;
@@ -376,14 +386,14 @@ begin
   var buttons := TPanel.Create(self);
   buttons.Parent := page;
   buttons.BevelOuter := bvNone;
-  buttons.SetBounds(0, 0, totalW, Scale96ToScreen(30));
+  buttons.SetBounds(0, 0, totalW, 30);
   stack(page, prev, buttons, margin);
   var ok := TButton.Create(self);
   ok.Parent := buttons;
   ok.Caption := BUTTON_OK;
   ok.ModalResult := mrOK;
   ok.Default := true;
-  ok.Width := Scale96ToScreen(80);
+  ok.Width := 80;
   ok.Align := alRight;
   ok.BorderSpacing.Left := gap;
   var cancel := TButton.Create(self);
@@ -391,7 +401,7 @@ begin
   cancel.Caption := BUTTON_CANCEL;
   cancel.ModalResult := mrCancel;
   cancel.Cancel := true;
-  cancel.Width := Scale96ToScreen(80);
+  cancel.Width := 80;
   cancel.Left := AFTER; // right of the OK button
   cancel.Align := alRight;
   var reset := TButton.Create(self);
@@ -412,6 +422,42 @@ begin
   c.Anchors := [akLeft, akTop];
   c.BorderSpacing.Top := space;
   prev := c;
+end;
+
+procedure TThemeChoiceForm.DoShow;
+begin
+  inherited DoShow;
+  var window, client: TRect;
+  GetWindowRect(Handle, window);
+  LCLIntf.GetClientRect(Handle, client);
+  var area := Monitor.WorkareaRect;
+  var maxW := area.Width*9 div 10-(window.Width-client.Width);
+  var maxH := area.Height*9 div 10-(window.Height-client.Height);
+  var needW := FPage.Width+FPage.BorderSpacing.Around*2;
+  var needH := FPage.Height+FPage.BorderSpacing.Around*2;
+  var barW := GetSystemMetrics(SM_CXVSCROLL);
+  var barH := GetSystemMetrics(SM_CYHSCROLL);
+  var wide := needW > maxW;
+  if wide then needH += barH;
+  if (needH <= maxH) and not wide then exit;
+  var cut := Math.Min(needH-maxH, FList.Height-FChecks[0].Parent.Height*2);
+  if cut > 0 then begin
+    FList.Height := FList.Height-cut;
+    FList.Width := FList.Width+barW;
+    needH -= cut;
+    needW += barW;
+    if not wide and (needW > maxW) then begin
+      wide := true;
+      needH += barH;
+    end;
+  end;
+  if wide or (needH > maxH) then begin
+    AutoSize := false;
+    AutoScroll := true;
+    ClientWidth := Math.Min(needW, maxW);
+    ClientHeight := Math.Min(needH, maxH);
+  end;
+  MoveToDefaultPosition;
 end;
 
 procedure TThemeChoiceForm.fillRow(k: integer);
@@ -463,6 +509,7 @@ begin
   swapRows(k, k-1);
   // the focus moves with the row, so a repeated press keeps moving it
   if k > 1 then FUps[k-1].SetFocus else FDowns[k-1].SetFocus;
+  FList.ScrollInView(FChecks[k-1].Parent);
 end;
 
 procedure TThemeChoiceForm.downClicked(Sender: TObject);
@@ -470,6 +517,7 @@ begin
   var k := TComponent(Sender).Tag;
   swapRows(k, k+1);
   if k+1 < high(FRows) then FDowns[k+1].SetFocus else FUps[k+1].SetFocus;
+  FList.ScrollInView(FChecks[k+1].Parent);
 end;
 
 procedure TThemeChoiceForm.resetClicked(Sender: TObject);
