@@ -197,11 +197,20 @@ begin
   var seen: set of TThemePreset := [];
   var names := autofree TStringList.Create;
   names.CaseSensitive := false;
+  for var i := 0 to FSwitch.Themes.Count-1 do if FSwitch.Themes[i].Theme <> '' then names.Add(FSwitch.Themes[i].Theme);
+  var theme := FSwitch.Theme;
+  var named := if theme <> nil then theme.currentTheme else nil;
+  if named <> nil then seen += [tpCustom];
   for var i := 0 to FSwitch.Themes.Count-1 do begin
     var item := FSwitch.Themes[i];
     var row: TChoiceRow;
     row.Preset := item.Preset;
     row.Theme := item.Theme;
+    if (item.Preset = tpCustom) and (item.Theme = '') and (named <> nil) then begin
+      if names.IndexOf(named.Name) >= 0 then continue;
+      row.Theme := named.Name;
+      names.Add(named.Name);
+    end;
     row.Shown := item.Visible;
     row.Glyph := item.Glyph;
     row.Caption := item.Caption;
@@ -210,7 +219,7 @@ begin
     row.IconColor := item.IconColor;
     row.Hint := item.Hint;
     FRows += [row];
-    if item.Theme <> '' then names.Add(item.Theme) else seen += [item.Preset];
+    if row.Theme = '' then seen += [item.Preset];
   end;
   for var p := low(TThemePreset) to high(TThemePreset) do begin
     if p in seen then continue;
@@ -226,7 +235,6 @@ begin
     row.Hint := '';
     FRows += [row];
   end;
-  var theme := FSwitch.Theme;
   if theme = nil then exit;
   for var i := 0 to theme.Themes.Count-1 do begin
     var saved := theme.Themes[i].Name;

@@ -102,7 +102,7 @@ Every icon, in the color of the text (top) and with `ColoredIcons` (below), then
 
 ## Choosing the themes in the designer
 
-Double click the switch, pick **Choose Themes...** from its menu, or click the `...` button of `Themes` in the Object Inspector. The dialog lists every preset and every saved theme of the `TAppTheme`:
+Double click the switch, pick **Choose Themes...** from its menu, or click the `...` button of `Themes` in the Object Inspector. The dialog lists every preset and every saved theme of the `TAppTheme`; a saved theme not offered yet comes in at the bottom, and the plain Custom row shows only while the `TAppTheme` has no saved theme:
 
 - the check box shows the theme in the switch;
 - **Icon** is a list that draws every icon; `Auto` takes the icon of the preset;
