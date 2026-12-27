@@ -20,7 +20,8 @@ uses
 
 type
   // tpNone keeps the stock look of the widgetset; tpSystem picks the light or
-  // the dark look after the desktop setting; tpCustom grows the look from Custom
+  // the dark look after the desktop setting; tpCustom shows a saved theme of
+  // Themes, or the look of Custom while nothing is saved
   TThemePreset = (tpNone, tpSystem, tpLight, tpDark, tpOcean, tpFrost, tpPaper, tpEmber, tpMidnight, tpDusk, tpCustom);
 
   TAppTheme = class;
@@ -188,6 +189,70 @@ type
     property TextQualityEverywhere: boolean read FEverywhere write setEverywhere default false;
   end;
 
+  { TNamedTheme }
+
+  // a custom look saved under a name: its colors and the moves of the whole look
+  TNamedTheme = class(TCollectionItem)
+  private
+    FName: string;
+    FSeed: TThemeSeed;
+    FHue, FSaturation, FLightness: integer;
+    function getColor(index: integer): TColor;
+    procedure setColor(index: integer; value: TColor);
+    function getMove(index: integer): integer;
+    procedure setMove(index: integer; value: integer);
+    procedure setName(const value: string);
+    procedure setSeed(const value: TThemeSeed);
+  protected
+    function GetDisplayName: string; override;
+  public
+    constructor Create(ACollection: TCollection); override;
+    procedure Assign(Source: TPersistent); override;
+    // the palette the theme grows into
+    function Palette: TPalette;
+    property Seed: TThemeSeed read FSeed write setSeed;
+  published
+    // what TAppTheme.Theme and the items of a TThemeSwitch call the theme
+    property Name: string read FName write setName;
+    // forms, panels, buttons and tool bars
+    property Surface: TColor index 0 read getColor write setColor;
+    // text on the surface and in windows
+    property Text: TColor index 1 read getColor write setColor;
+    // the selection
+    property Accent: TColor index 2 read getColor write setColor;
+    // links and the strip of the active tab
+    property Link: TColor index 3 read getColor write setColor;
+    // a changed or unsaved item
+    property Mark: TColor index 4 read getColor write setColor;
+    // lightness of the fields (edits, lists, pages) against the surface in
+    // percent points: positive brighter, negative deeper
+    property FieldLightness: integer index 0 read getMove write setMove;
+    // the whole look turned on the hue wheel, in degrees
+    property Hue: integer index 1 read getMove write setMove default 0;
+    // the whole look more or less colorful, in percent points
+    property Saturation: integer index 2 read getMove write setMove default 0;
+    // the whole look lighter or darker, in percent points; the text keeps its lightness
+    property Lightness: integer index 3 read getMove write setMove default 0;
+  end;
+
+  { TNamedThemes }
+
+  TNamedThemes = class(TOwnedCollection)
+  private
+    function getItem(index: integer): TNamedTheme;
+    procedure setItem(index: integer; value: TNamedTheme);
+  protected
+    procedure Update(Item: TCollectionItem); override;
+  public
+    constructor Create(owner: TAppTheme);
+    function Add: TNamedTheme;
+    // the theme of the name, nil without one; the case of the letters does not count
+    function find(const name: string): TNamedTheme;
+    // a name no theme carries yet: the base, then the base with 2, 3 and so on
+    function uniqueName(const base: string): string;
+    property Items[index: integer]: TNamedTheme read getItem write setItem; default;
+  end;
+
   { TAppTheme }
 
   // puts a color theme on every window of the application, native controls
@@ -202,6 +267,8 @@ type
     FPreset: TThemePreset;
     FCustom: TThemeColors;
     FHasCustom: boolean;
+    FThemes: TNamedThemes;
+    FTheme: string;
     FIconFit: TIconFitting;
     FEffects: TThemeEffectSettings;
     FShift: TThemeShift;
@@ -211,6 +278,9 @@ type
     procedure setActive(value: boolean);
     procedure setPreset(value: TThemePreset);
     procedure setCustom(value: TThemeColors);
+    procedure setThemes(value: TNamedThemes);
+    procedure setTheme(const value: string);
+    procedure themesChanged;
     procedure setIconFit(value: TIconFitting);
     procedure setEffects(value: TThemeEffectSettings);
     procedure setShift(value: TThemeShift);
@@ -237,6 +307,9 @@ type
     function Palette: TPalette;
     // the look on screen is dark
     function IsDark: boolean;
+    // the saved theme tpCustom shows: the one Theme names, else the first
+    // one; nil while nothing is saved
+    function currentTheme: TNamedTheme;
     // the widgetset has a theme engine; elsewhere only the icons are fitted
     class function Supported: boolean;
     // the one instance of the application, nil before it is created
@@ -249,9 +322,16 @@ type
     // false keeps the stock look whatever the preset says
     property Active: boolean read FActive write setActive default true;
     property Preset: TThemePreset read FPreset write setPreset default tpSystem;
-    // the seed of the custom look, kept while a preset is on screen; a change
-    // made under a preset starts from the seed of that preset
+    // the custom look without a name, shown by tpCustom while Themes is
+    // empty and kept while a preset is on screen; a change starts from the
+    // look on screen
     property Custom: TThemeColors read FCustom write setCustom stored customStored;
+    // the custom looks saved under a name; the theme editor adds them, a
+    // TThemeSwitch offers them next to the presets
+    property Themes: TNamedThemes read FThemes write setThemes;
+    // the name of the saved theme tpCustom shows; setting it puts that theme
+    // on screen. Empty or unknown, tpCustom shows the first saved theme
+    property Theme: string read FTheme write setTheme;
     property IconFit: TIconFitting read FIconFit write setIconFit;
     property Effects: TThemeEffectSettings read FEffects write setEffects;
     property Shift: TThemeShift read FShift write setShift;
@@ -392,6 +472,140 @@ begin
   FOwner.customChanging;
   FSeed.FieldLightness := value;
   FOwner.customChanged;
+end;
+
+{ TNamedTheme }
+
+constructor TNamedTheme.Create(ACollection: TCollection);
+begin
+  FSeed := seedOf(lightPalette);
+  inherited Create(ACollection);
+end;
+
+procedure TNamedTheme.Assign(Source: TPersistent);
+begin
+  if Source is TNamedTheme then begin
+    var src := TNamedTheme(Source);
+    FName := src.FName;
+    FSeed := src.FSeed;
+    FHue := src.FHue;
+    FSaturation := src.FSaturation;
+    FLightness := src.FLightness;
+    Changed(false);
+  end else inherited Assign(Source);
+end;
+
+function TNamedTheme.GetDisplayName: string;
+begin
+  result := if FName <> '' then FName else inherited GetDisplayName;
+end;
+
+function TNamedTheme.Palette: TPalette;
+begin
+  result := adjustPalette(buildPalette(FSeed), FHue, FSaturation, FLightness);
+end;
+
+procedure TNamedTheme.setName(const value: string);
+begin
+  if FName = value then exit;
+  FName := value;
+  Changed(false);
+end;
+
+procedure TNamedTheme.setSeed(const value: TThemeSeed);
+begin
+  FSeed := value;
+  Changed(false);
+end;
+
+function TNamedTheme.getColor(index: integer): TColor;
+begin
+  match index of
+    0: result := FSeed.Surface;
+    1: result := FSeed.Text;
+    2: result := FSeed.Accent;
+    3: result := FSeed.Link;
+    _: result := FSeed.Mark;
+  end;
+end;
+
+procedure TNamedTheme.setColor(index: integer; value: TColor);
+begin
+  if getColor(index) = value then exit;
+  match index of
+    0: FSeed.Surface := value;
+    1: FSeed.Text := value;
+    2: FSeed.Accent := value;
+    3: FSeed.Link := value;
+    _: FSeed.Mark := value;
+  end;
+  Changed(false);
+end;
+
+function TNamedTheme.getMove(index: integer): integer;
+begin
+  match index of
+    0: result := FSeed.FieldLightness;
+    1: result := FHue;
+    2: result := FSaturation;
+    _: result := FLightness;
+  end;
+end;
+
+procedure TNamedTheme.setMove(index: integer; value: integer);
+begin
+  if getMove(index) = value then exit;
+  match index of
+    0: FSeed.FieldLightness := value;
+    1: FHue := value;
+    2: FSaturation := value;
+    _: FLightness := value;
+  end;
+  Changed(false);
+end;
+
+{ TNamedThemes }
+
+constructor TNamedThemes.Create(owner: TAppTheme);
+begin
+  inherited Create(owner, TNamedTheme);
+end;
+
+function TNamedThemes.getItem(index: integer): TNamedTheme;
+begin
+  result := TNamedTheme(inherited Items[index]);
+end;
+
+procedure TNamedThemes.setItem(index: integer; value: TNamedTheme);
+begin
+  inherited Items[index] := value;
+end;
+
+function TNamedThemes.Add: TNamedTheme;
+begin
+  result := TNamedTheme(inherited Add);
+end;
+
+function TNamedThemes.find(const name: string): TNamedTheme;
+begin
+  for var i := 0 to Count-1 do if SameText(Items[i].Name, name) then exit(Items[i]);
+  result := nil;
+end;
+
+function TNamedThemes.uniqueName(const base: string): string;
+begin
+  result := base;
+  var n := 1;
+  while find(result) <> nil do begin
+    inc(n);
+    result := base+' '+IntToStr(n);
+  end;
+end;
+
+procedure TNamedThemes.Update(Item: TCollectionItem);
+begin
+  inherited Update(Item);
+  if Owner is TAppTheme then TAppTheme(Owner).themesChanged;
 end;
 
 { TIconFitting }
@@ -630,6 +844,7 @@ begin
   FActive := true;
   FPreset := tpSystem;
   FCustom := TThemeColors.Create(self);
+  FThemes := TNamedThemes.Create(self);
   FIconFit := TIconFitting.Create(self);
   FEffects := TThemeEffectSettings.Create(self);
   FShift := TThemeShift.Create(self);
@@ -643,6 +858,7 @@ begin
   if (theInstance = self) and not (csDesigning in ComponentState) then onSystemThemeChange := nil;
   if theInstance = self then theInstance := nil;
   FCustom.Free;
+  FThemes.Free;
   FIconFit.Free;
   FEffects.Free;
   FShift.Free;
@@ -691,7 +907,10 @@ end;
 function TAppTheme.Palette: TPalette;
 begin
   if not FActive or (FPreset = tpNone) then exit(systemPalette);
-  result := if FPreset = tpCustom then buildPalette(FCustom.FSeed) else presetPalette(resolved);
+  var named := if FPreset = tpCustom then currentTheme else nil;
+  if named <> nil then result := named.Palette
+  else if FPreset = tpCustom then result := buildPalette(FCustom.FSeed)
+  else result := presetPalette(resolved);
   result := adjustPalette(result, FShift.FHue, FShift.FSaturation, FShift.FLightness);
   // the fill under the mouse: the surface this far on the way to the text
   result[COLOR_HOVER] := mix(result[COLOR_BTNFACE], result[COLOR_BTNTEXT], FEffects.FHoverStrength);
@@ -801,6 +1020,32 @@ begin
   FCustom.Assign(value);
 end;
 
+procedure TAppTheme.setThemes(value: TNamedThemes);
+begin
+  FThemes.Assign(value);
+end;
+
+procedure TAppTheme.setTheme(const value: string);
+begin
+  if (FTheme = value) and ((value = '') or (FPreset = tpCustom)) then exit;
+  FTheme := value;
+  if (value <> '') and not (csLoading in ComponentState) then FPreset := tpCustom;
+  Apply;
+end;
+
+function TAppTheme.currentTheme: TNamedTheme;
+begin
+  result := if FTheme <> '' then FThemes.find(FTheme) else nil;
+  if (result = nil) and (FThemes.Count > 0) then result := FThemes[0];
+end;
+
+procedure TAppTheme.themesChanged;
+begin
+  if csLoading in ComponentState then exit;
+  if FPreset = tpCustom then Apply
+  else if FListeners <> nil then FListeners.CallNotifyEvents(self);
+end;
+
 procedure TAppTheme.setIconFit(value: TIconFitting);
 begin
   FIconFit.Assign(value);
@@ -813,7 +1058,10 @@ end;
 
 procedure TAppTheme.customChanging;
 begin
-  if (FPreset <> tpCustom) and not (csLoading in ComponentState) then FCustom.FSeed := seedOf(presetPalette(resolved));
+  if csLoading in ComponentState then exit;
+  var named := currentTheme;
+  if FPreset <> tpCustom then FCustom.FSeed := seedOf(presetPalette(resolved))
+  else if named <> nil then FCustom.FSeed := named.Seed;
 end;
 
 procedure TAppTheme.customChanged;

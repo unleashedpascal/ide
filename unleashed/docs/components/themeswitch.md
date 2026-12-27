@@ -38,9 +38,9 @@ end;
 
 ## How it works
 
-- **The themes are the presets of `TAppTheme`.** Each item of `Themes` names one `TThemePreset` (`tpLight`, `tpDark`, `tpOcean`, ...) and the icon it shows. A click puts that preset into `AttachTo.Preset` and switches `AttachTo.Active` on.
+- **The themes are the presets and the saved themes of `TAppTheme`.** Each item of `Themes` names one `TThemePreset` (`tpLight`, `tpDark`, `tpOcean`, ...) or, with `Theme`, one theme saved in the `TAppTheme` under a name, and the icon it shows. A click puts that preset into `AttachTo.Preset`, or that name into `AttachTo.Theme`, and switches `AttachTo.Active` on.
 - **The selection follows the theme.** The switch listens to its `TAppTheme`. Whatever changes the theme (the switch, code, the desktop switching between light and dark under `tpSystem`), the switch moves to the matching item. It picks, in this order:
-  1. the item with the same preset;
+  1. the item with the same preset; under `tpCustom` the item that names the saved theme on screen;
   2. under `tpSystem`, the item of `tpLight` or `tpDark`, after what the desktop shows;
   3. the first item that is as light or as dark as the screen;
   4. the first item.
@@ -102,7 +102,7 @@ Every icon, in the color of the text (top) and with `ColoredIcons` (below), then
 
 ## Choosing the themes in the designer
 
-Double click the switch, pick **Choose Themes...** from its menu, or click the `...` button of `Themes` in the Object Inspector. The dialog lists every preset of the `TAppTheme`:
+Double click the switch, pick **Choose Themes...** from its menu, or click the `...` button of `Themes` in the Object Inspector. The dialog lists every preset and every saved theme of the `TAppTheme`:
 
 - the check box shows the theme in the switch;
 - **Icon** is a list that draws every icon; `Auto` takes the icon of the preset;
@@ -182,13 +182,14 @@ Available in code, not in the Object Inspector.
 
 ### `TThemeSwitchItem`
 
-One theme the switch offers: a preset of the attached `TAppTheme` with its icon.
+One theme the switch offers: a preset or a saved theme of the attached `TAppTheme` with its icon.
 
 | Property | Type | Default | Notes |
 |---|---|---|---|
 | `Preset` | `TThemePreset` | `tpLight` | the theme |
+| `Theme` | `string` |  | a saved theme of the `TAppTheme` by its name; a name sets `Preset` to `tpCustom`. Empty under `tpCustom`, the item stands for the custom look the `TAppTheme` shows by itself |
 | `Glyph` | `TThemeGlyph` | `tgAuto` | the icon; `tgAuto` takes the one of the preset |
-| `Caption` | `string` |  | empty shows the name of the preset |
+| `Caption` | `string` |  | empty shows the name of the saved theme or of the preset |
 | `ImageIndex` | `TImageIndex` | `-1` | an image of `Images` in place of the glyph |
 | `IconColor` | `TColor` | `clDefault` | the glyph in its own color |
 | `Visible` | `boolean` | `true` | false keeps the theme in the list but out of the switch |
@@ -196,7 +197,7 @@ One theme the switch offers: a preset of the attached `TAppTheme` with its icon.
 
 | Method | Notes |
 |---|---|
-| `ShownCaption: string` | the caption, or the name of the preset when the caption is empty |
+| `ShownCaption: string` | the caption, or the name of the saved theme or of the preset when the caption is empty |
 | `ShownGlyph: TThemeGlyph` | the glyph, `tgAuto` resolved to the one of the preset |
 
 ### `TThemeSwitchItems`

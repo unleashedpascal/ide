@@ -30,8 +30,10 @@ end;
 | Property | Type | Default | Notes |
 |---|---|---|---|
 | `Active` | `boolean` | `true` | false keeps the stock look whatever the preset says |
-| `Preset` | `TThemePreset` | `tpSystem` | tpNone keeps the stock look of the widgetset; tpSystem picks the light or the dark look after the desktop setting; tpCustom grows the look from Custom |
-| `Custom` | `TThemeColors` |  | the seed of the custom look, kept while a preset is on screen; a change made under a preset starts from the seed of that preset |
+| `Preset` | `TThemePreset` | `tpSystem` | tpNone keeps the stock look of the widgetset; tpSystem picks the light or the dark look after the desktop setting; tpCustom shows a saved theme of Themes, or the look of Custom while nothing is saved |
+| `Custom` | `TThemeColors` |  | the custom look without a name, shown by tpCustom while Themes is empty and kept while a preset is on screen; a change starts from the look on screen |
+| `Themes` | `TNamedThemes` |  | the custom looks saved under a name; the theme editor adds them, a TThemeSwitch offers them next to the presets |
+| `Theme` | `string` |  | the name of the saved theme tpCustom shows; setting it puts that theme on screen. Empty or unknown, tpCustom shows the first saved theme |
 | `IconFit` | `TIconFitting` |  |  |
 | `Effects` | `TThemeEffectSettings` |  |  |
 | `Shift` | `TThemeShift` |  |  |
@@ -53,6 +55,7 @@ Available in code, not in the Object Inspector.
 | `Apply` | puts the current choice on screen; runs by itself after every change |
 | `Palette: TPalette` | the palette the current choice resolves to; the system colors for tpNone |
 | `IsDark: boolean` | the look on screen is dark |
+| `currentTheme: TNamedTheme` | the saved theme tpCustom shows: the one Theme names, else the first one; nil while nothing is saved |
 | `Supported: boolean` | the widgetset has a theme engine; elsewhere only the icons are fitted |
 | `Instance: TAppTheme` | the one instance of the application, nil before it is created |
 | `AddHandlerChange(handler: TNotifyEvent)` | a handler called after every change of the choice, next to OnChange; in the designer too, where the look on screen stays the stock one |
@@ -77,6 +80,39 @@ The seed of a custom look; a change switches the owner to tpCustom.
 | Property | Type | Notes |
 |---|---|---|
 | `Seed` | `TThemeSeed` |  |
+
+### `TNamedTheme`
+
+A custom look saved under a name: its colors and the moves of the whole look. The theme editor (a double click on the `TAppTheme`) saves the look on screen under the name typed there, so a project holds as many themes as it needs.
+
+| Property | Type | Default | Notes |
+|---|---|---|---|
+| `Name` | `string` |  | what TAppTheme.Theme and the items of a TThemeSwitch call the theme |
+| `Surface` | `TColor` |  | forms, panels, buttons and tool bars |
+| `Text` | `TColor` |  | text on the surface and in windows |
+| `Accent` | `TColor` |  | the selection |
+| `Link` | `TColor` |  | links and the strip of the active tab |
+| `Mark` | `TColor` |  | a changed or unsaved item |
+| `FieldLightness` | `integer` |  | lightness of the fields (edits, lists, pages) against the surface in percent points: positive brighter, negative deeper |
+| `Hue` | `integer` | `0` | the whole look turned on the hue wheel, in degrees |
+| `Saturation` | `integer` | `0` | the whole look more or less colorful, in percent points |
+| `Lightness` | `integer` | `0` | the whole look lighter or darker, in percent points; the text keeps its lightness |
+
+| Property | Type | Notes |
+|---|---|---|
+| `Seed` | `TThemeSeed` |  |
+
+| Method | Notes |
+|---|---|
+| `Palette: TPalette` | the palette the theme grows into |
+
+### `TNamedThemes`
+
+| Method | Notes |
+|---|---|
+| `Add: TNamedTheme` | a new theme at the end |
+| `find(const name: string): TNamedTheme` | the theme of the name, nil without one; the case of the letters does not count |
+| `uniqueName(const base: string): string` | a name no theme carries yet: the base, then the base with 2, 3 and so on |
 
 ### `TIconFitting`
 
@@ -143,7 +179,7 @@ How the controls of this package draw: the smoothing of their shapes and the qua
 
 | Type | Values | Notes |
 |---|---|---|
-| `TThemePreset` | `tpNone`, `tpSystem`, `tpLight`, `tpDark`, `tpOcean`, `tpFrost`, `tpPaper`, `tpEmber`, `tpMidnight`, `tpDusk`, `tpCustom` | tpNone keeps the stock look of the widgetset; tpSystem picks the light or the dark look after the desktop setting; tpCustom grows the look from Custom |
+| `TThemePreset` | `tpNone`, `tpSystem`, `tpLight`, `tpDark`, `tpOcean`, `tpFrost`, `tpPaper`, `tpEmber`, `tpMidnight`, `tpDusk`, `tpCustom` | tpNone keeps the stock look of the widgetset; tpSystem picks the light or the dark look after the desktop setting; tpCustom shows a saved theme of Themes, or the look of Custom while nothing is saved |
 
 ## In pictures
 

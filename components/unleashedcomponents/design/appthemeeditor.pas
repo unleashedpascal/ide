@@ -24,9 +24,22 @@ type
   { TAppThemeEditorForm }
 
   // the look of a TAppTheme on a painted mock window, set top down: a preset
-  // to start from, the colors the look grows from, then moves of the whole look
+  // or a saved theme to start from, the colors the look grows from, then
+  // moves of the whole look. A changed look is saved in the TAppTheme under a name
   TAppThemeEditorForm = class(TForm)
   private
+    type
+      TSavedLook = record
+        Name: string;
+        Seed: TThemeSeed;
+        Hue, Saturation, Lightness: integer;
+      end;
+  private
+    FLooks: array of TSavedLook;
+    FCurrent: integer; // the saved look on screen, -1 under a preset and for a new look
+    FChanged: boolean;
+    FNameEdit: TEdit;
+    FSaveButton, FDeleteButton: TButton;
     FPreset: TThemePreset;
     FSeed: TThemeSeed;
     FHoverStrength: integer; // of every look, not a part of the seed
@@ -47,6 +60,17 @@ type
     function seedColor(index: integer): TColor;
     procedure setSeedColor(index: integer; value: TColor);
     procedure fillControls;
+    procedure fillThemeBox;
+    procedure updateButtons;
+    function lookIndex(const title: string): integer;
+    function freeName: string;
+    procedure showLook(index: integer);
+    procedure showPreset(preset: TThemePreset);
+    procedure saveLook;
+    procedure nameChanged(Sender: TObject);
+    procedure saveClicked(Sender: TObject);
+    procedure deleteClicked(Sender: TObject);
+    procedure setShifts(hue, sat, light: integer);
     procedure showValues;
     procedure presetChanged(Sender: TObject);
     procedure swatchChanged(Sender: TObject);
@@ -62,15 +86,11 @@ type
     constructor CreateNew(AOwner: TComponent; Num: Integer = 0); override;
     // shows the look of the theme; under a fixed preset the colors are the preset's own
     procedure load(theme: TAppTheme);
+    // the choice into the theme: the saved themes, the one on screen and
+    // the hover strength. A look that is not saved yet is saved under its name
+    procedure store(theme: TAppTheme);
     // the preview of the current choice
     function palette: TPalette;
-    property Preset: TThemePreset read FPreset;
-    property Seed: TThemeSeed read FSeed;
-    property HoverStrength: integer read FHoverStrength;
-    function HueShift: integer;
-    function SaturationShift: integer;
-    function LightnessShift: integer;
-    procedure SetShifts(hue, sat, light: integer);
   end;
 
   { TAppThemeComponentEditor }
@@ -94,7 +114,7 @@ uses
 resourcestring
   VERB_EDIT = 'Edit Theme...';
   CAPTION_EDITOR = 'Theme Editor';
-  GROUP_PRESET = 'Preset';
+  GROUP_PRESET = 'Theme';
   GROUP_COLORS = 'Colors';
   GROUP_WHOLE = 'Whole theme';
   LABEL_WINDOW = 'Edits and lists against the background';
@@ -102,10 +122,18 @@ resourcestring
   LABEL_TUNE_HUE = 'Hue turn';
   LABEL_TUNE_SAT = 'Saturation';
   LABEL_TUNE_LIGHT = 'Lightness';
-  HINT_PRESET = 'The look to start from; changing a color below makes it Custom';
-  HINT_WHOLE = 'Moves every color of the theme at once, the preset stays';
+  HINT_PRESET = 'A preset or a saved theme to start from; a change below makes a theme of your own';
+  HINT_WHOLE = 'Moves every color of the theme at once; the moves are saved with the theme';
   BUTTON_RESET = 'Reset';
-  HINT_RESET = 'Back to the preset as it comes, with the whole theme moves at zero';
+  HINT_RESET = 'Back to the preset as it comes, or to the saved theme as it was saved';
+  ITEM_NEW = '(new theme)';
+  NAME_NEW = 'Custom';
+  HINT_NAME = 'The name the theme is saved under in the project';
+  TEXTHINT_NAME = 'Name of the theme';
+  BUTTON_SAVE = 'Save';
+  HINT_SAVE = 'Saves the look on screen under this name; the project keeps every saved theme, so there can be many';
+  BUTTON_DELETE = 'Delete';
+  HINT_DELETE = 'Removes the saved theme from the project';
   BUTTON_OK = 'OK';
   BUTTON_CANCEL = 'Cancel';
 
@@ -300,6 +328,7 @@ constructor TAppThemeEditorForm.CreateNew(AOwner: TComponent; Num: Integer);
 begin
   inherited CreateNew(AOwner, Num);
   FPreset := tpSystem;
+  FCurrent := -1;
   FHoverStrength := DEFAULT_HOVER;
   FSeed := seedOf(lightPalette);
   build;
@@ -372,9 +401,9 @@ begin
   Position := poScreenCenter;
   BorderStyle := bsSizeable;
   Width := 840;
-  Height := 660;
+  Height := 692;
   Constraints.MinWidth := 680;
-  Constraints.MinHeight := 640;
+  Constraints.MinHeight := 672;
   ChildSizing.LeftRightSpacing := MARGIN;
   ChildSizing.TopBottomSpacing := MARGIN;
   ShowHint := true;
@@ -432,8 +461,7 @@ begin
   FPresetBox := TComboBox.Create(self);
   FPresetBox.Parent := presetGroup;
   FPresetBox.Style := csDropDownList;
-  FPresetBox.DropDownCount := ord(high(TThemePreset))+1;
-  for var p := low(TThemePreset) to high(TThemePreset) do FPresetBox.Items.Add(PRESET_NAMES[p]);
+  FPresetBox.DropDownCount := 20;
   FPresetBox.OnChange := @presetChanged;
   FPresetBox.AnchorSideLeft.Control := presetGroup;
   FPresetBox.AnchorSideTop.Control := presetGroup;
@@ -444,6 +472,40 @@ begin
   reset.AnchorSideRight.Side := asrBottom;
   reset.AnchorVerticalCenterTo(FPresetBox);
   reset.Anchors := [akTop, akRight];
+  FNameEdit := TEdit.Create(self);
+  FNameEdit.Parent := presetGroup;
+  FNameEdit.TextHint := TEXTHINT_NAME;
+  FNameEdit.Hint := HINT_NAME;
+  FNameEdit.OnChange := @nameChanged;
+  FSaveButton := TButton.Create(self);
+  FSaveButton.Parent := presetGroup;
+  FSaveButton.Caption := BUTTON_SAVE;
+  FSaveButton.Hint := HINT_SAVE;
+  FSaveButton.AutoSize := true;
+  FSaveButton.Constraints.MinWidth := 72;
+  FSaveButton.OnClick := @saveClicked;
+  FDeleteButton := TButton.Create(self);
+  FDeleteButton.Parent := presetGroup;
+  FDeleteButton.Caption := BUTTON_DELETE;
+  FDeleteButton.Hint := HINT_DELETE;
+  FDeleteButton.AutoSize := true;
+  FDeleteButton.Constraints.MinWidth := 72;
+  FDeleteButton.OnClick := @deleteClicked;
+  FNameEdit.AnchorSideLeft.Control := presetGroup;
+  FNameEdit.AnchorSideTop.Control := FPresetBox;
+  FNameEdit.AnchorSideTop.Side := asrBottom;
+  FNameEdit.AnchorSideRight.Control := FSaveButton;
+  FNameEdit.BorderSpacing.Top := ROW_GAP;
+  FNameEdit.BorderSpacing.Right := ROW_GAP;
+  FNameEdit.Anchors := [akLeft, akTop, akRight];
+  FDeleteButton.AnchorSideRight.Control := presetGroup;
+  FDeleteButton.AnchorSideRight.Side := asrBottom;
+  FDeleteButton.AnchorVerticalCenterTo(FNameEdit);
+  FDeleteButton.Anchors := [akTop, akRight];
+  FSaveButton.AnchorSideRight.Control := FDeleteButton;
+  FSaveButton.BorderSpacing.Right := ROW_GAP;
+  FSaveButton.AnchorVerticalCenterTo(FNameEdit);
+  FSaveButton.Anchors := [akTop, akRight];
 
   // 2. the colors the look grows from, each with its own drop-down picker
   var colorGroup := addGroup(left, GROUP_COLORS);
@@ -493,11 +555,63 @@ end;
 
 procedure TAppThemeEditorForm.load(theme: TAppTheme);
 begin
-  FPreset := theme.Preset;
-  FSeed := if FPreset = tpCustom then theme.Custom.Seed else seedOf(basePalette);
+  FLooks := [];
+  for var i := 0 to theme.Themes.Count-1 do begin
+    var item := theme.Themes[i];
+    var look: TSavedLook;
+    look.Name := item.Name;
+    look.Seed := item.Seed;
+    look.Hue := item.Hue;
+    look.Saturation := item.Saturation;
+    look.Lightness := item.Lightness;
+    FLooks += [look];
+  end;
   FHoverStrength := theme.Effects.HoverStrength;
-  SetShifts(theme.Shift.Hue, theme.Shift.Saturation, theme.Shift.Lightness);
+  var hue := theme.Shift.Hue;
+  var sat := theme.Shift.Saturation;
+  var light := theme.Shift.Lightness;
+  var moved := (hue <> 0) or (sat <> 0) or (light <> 0);
+  var named := if theme.Preset = tpCustom then theme.currentTheme else nil;
+  if named <> nil then begin
+    showLook(named.Index);
+    setShifts(named.Hue+hue, named.Saturation+sat, named.Lightness+light);
+    FChanged := moved;
+  end else begin
+    showPreset(theme.Preset);
+    if FPreset = tpCustom then FSeed := theme.Custom.Seed;
+    setShifts(hue, sat, light);
+    if moved then FPreset := tpCustom;
+    if FPreset = tpCustom then FNameEdit.Text := freeName;
+  end;
   fillControls;
+end;
+
+procedure TAppThemeEditorForm.store(theme: TAppTheme);
+begin
+  if FChanged or ((FCurrent < 0) and (FPreset = tpCustom)) then saveLook;
+  theme.Themes.BeginUpdate;
+  try
+    theme.Themes.Clear;
+    for var look in FLooks do begin
+      var item := theme.Themes.Add;
+      item.Name := look.Name;
+      item.Seed := look.Seed;
+      item.Hue := look.Hue;
+      item.Saturation := look.Saturation;
+      item.Lightness := look.Lightness;
+    end;
+  finally
+    theme.Themes.EndUpdate;
+  end;
+  if FCurrent >= 0 then theme.Theme := FLooks[FCurrent].Name
+  else begin
+    theme.Preset := FPreset;
+    if theme.Themes.find(theme.Theme) = nil then theme.Theme := '';
+  end;
+  theme.Shift.Hue := 0;
+  theme.Shift.Saturation := 0;
+  theme.Shift.Lightness := 0;
+  theme.Effects.HoverStrength := FHoverStrength;
 end;
 
 function TAppThemeEditorForm.palette: TPalette;
@@ -506,29 +620,113 @@ begin
   result[COLOR_HOVER] := mix(result[COLOR_BTNFACE], result[COLOR_BTNTEXT], FHoverStrength);
 end;
 
-function TAppThemeEditorForm.HueShift: integer;
-begin
-  result := FTuneHue.Position;
-end;
-
-function TAppThemeEditorForm.SaturationShift: integer;
-begin
-  result := FTuneSat.Position;
-end;
-
-function TAppThemeEditorForm.LightnessShift: integer;
-begin
-  result := FTuneLight.Position;
-end;
-
-procedure TAppThemeEditorForm.SetShifts(hue, sat, light: integer);
+procedure TAppThemeEditorForm.setShifts(hue, sat, light: integer);
 begin
   FFilling := true;
   FTuneHue.Position := hue;
   FTuneSat.Position := sat;
   FTuneLight.Position := light;
   FFilling := false;
-  tuneChanged(nil);
+  showValues;
+  FPreview.Invalidate;
+end;
+
+function TAppThemeEditorForm.lookIndex(const title: string): integer;
+begin
+  for var i := 0 to high(FLooks) do if SameText(FLooks[i].Name, title) then exit(i);
+  result := -1;
+end;
+
+function TAppThemeEditorForm.freeName: string;
+begin
+  result := NAME_NEW;
+  var n := 1;
+  while lookIndex(result) >= 0 do begin
+    inc(n);
+    result := NAME_NEW+' '+IntToStr(n);
+  end;
+end;
+
+procedure TAppThemeEditorForm.showLook(index: integer);
+begin
+  FCurrent := index;
+  FPreset := tpCustom;
+  FSeed := FLooks[index].Seed;
+  setShifts(FLooks[index].Hue, FLooks[index].Saturation, FLooks[index].Lightness);
+  FNameEdit.Text := FLooks[index].Name;
+  FChanged := false;
+end;
+
+procedure TAppThemeEditorForm.showPreset(preset: TThemePreset);
+begin
+  FCurrent := -1;
+  FPreset := preset;
+  FSeed := seedOf(basePalette);
+  setShifts(0, 0, 0);
+  FNameEdit.Text := '';
+  FChanged := false;
+end;
+
+procedure TAppThemeEditorForm.saveLook;
+begin
+  var title := Trim(FNameEdit.Text);
+  if title = '' then title := freeName;
+  var k := lookIndex(title);
+  if k < 0 then begin
+    k := length(FLooks);
+    SetLength(FLooks, k+1);
+    FLooks[k].Name := title;
+  end;
+  FLooks[k].Seed := FSeed;
+  FLooks[k].Hue := FTuneHue.Position;
+  FLooks[k].Saturation := FTuneSat.Position;
+  FLooks[k].Lightness := FTuneLight.Position;
+  FCurrent := k;
+  FPreset := tpCustom;
+  FChanged := false;
+  FNameEdit.Text := FLooks[k].Name;
+end;
+
+procedure TAppThemeEditorForm.fillThemeBox;
+begin
+  var was := FFilling;
+  FFilling := true;
+  FPresetBox.Items.BeginUpdate;
+  try
+    FPresetBox.Items.Clear;
+    for var p := low(TThemePreset) to pred(tpCustom) do FPresetBox.Items.Add(PRESET_NAMES[p]);
+    for var look in FLooks do FPresetBox.Items.Add(look.Name);
+    if (FCurrent < 0) and (FPreset = tpCustom) then FPresetBox.Items.Add(ITEM_NEW);
+  finally
+    FPresetBox.Items.EndUpdate;
+  end;
+  FPresetBox.ItemIndex := if FCurrent >= 0 then ord(tpCustom)+FCurrent else if FPreset = tpCustom then FPresetBox.Items.Count-1 else ord(FPreset);
+  FFilling := was;
+end;
+
+procedure TAppThemeEditorForm.updateButtons;
+begin
+  FSaveButton.Enabled := Trim(FNameEdit.Text) <> '';
+  FDeleteButton.Enabled := FCurrent >= 0;
+end;
+
+procedure TAppThemeEditorForm.nameChanged(Sender: TObject);
+begin
+  updateButtons;
+end;
+
+procedure TAppThemeEditorForm.saveClicked(Sender: TObject);
+begin
+  saveLook;
+  fillControls;
+end;
+
+procedure TAppThemeEditorForm.deleteClicked(Sender: TObject);
+begin
+  if FCurrent < 0 then exit;
+  Delete(FLooks, FCurrent, 1);
+  showPreset(tpSystem);
+  fillControls;
 end;
 
 function signed(value: integer): string;
@@ -548,7 +746,7 @@ end;
 procedure TAppThemeEditorForm.tuneChanged(Sender: TObject);
 begin
   showValues;
-  if not FFilling then FPreview.Invalidate;
+  if not FFilling then wentCustom;
 end;
 
 function TAppThemeEditorForm.basePalette: TPalette;
@@ -591,7 +789,7 @@ procedure TAppThemeEditorForm.fillControls;
 begin
   FFilling := true;
   try
-    FPresetBox.ItemIndex := ord(FPreset);
+    fillThemeBox;
     for var i := 0 to high(FSwatches) do FSwatches[i].Color := ColorToRGB(seedColor(i));
     FWindow.Position := FSeed.FieldLightness;
     FHover.Position := FHoverStrength;
@@ -599,26 +797,32 @@ begin
   finally
     FFilling := false;
   end;
+  updateButtons;
   FPreview.Invalidate;
 end;
 
-// a changed color makes the look custom, grown from the colors on screen
+// a change makes the look a theme of its own, grown from the colors on
+// screen; a saved theme stays the same theme, changed
 procedure TAppThemeEditorForm.wentCustom;
 begin
-  if FPreset <> tpCustom then begin
+  if FCurrent >= 0 then FChanged := true
+  else if FPreset <> tpCustom then begin
     FPreset := tpCustom;
-    FFilling := true;
-    FPresetBox.ItemIndex := ord(tpCustom);
-    FFilling := false;
+    fillThemeBox;
   end;
+  if FNameEdit.Text = '' then FNameEdit.Text := freeName;
   FPreview.Invalidate;
 end;
 
 procedure TAppThemeEditorForm.presetChanged(Sender: TObject);
 begin
   if FFilling then exit;
-  FPreset := TThemePreset(FPresetBox.ItemIndex);
-  if FPreset <> tpCustom then FSeed := seedOf(basePalette);
+  var index := FPresetBox.ItemIndex;
+  if index < 0 then exit;
+  if FChanged then saveLook;
+  if index < ord(tpCustom) then showPreset(TThemePreset(index))
+  else if index-ord(tpCustom) <= high(FLooks) then showLook(index-ord(tpCustom))
+  else exit;
   fillControls;
 end;
 
@@ -649,11 +853,7 @@ end;
 
 procedure TAppThemeEditorForm.resetClicked(Sender: TObject);
 begin
-  var preset := TThemePreset(FPresetBox.ItemIndex);
-  if preset = tpCustom then preset := tpSystem;
-  FPreset := preset;
-  FSeed := seedOf(basePalette);
-  SetShifts(0, 0, 0);
+  if FCurrent >= 0 then showLook(FCurrent) else showPreset(if FPreset = tpCustom then tpSystem else FPreset);
   fillControls;
 end;
 
@@ -686,14 +886,7 @@ begin
   var dlg := autofree TAppThemeEditorForm.CreateNew(nil);
   dlg.load(theme);
   if dlg.ShowModal <> mrOK then exit;
-  if dlg.Preset = tpCustom then begin
-    theme.Custom.Seed := dlg.Seed;
-    theme.Preset := tpCustom;
-  end else theme.Preset := dlg.Preset;
-  theme.Shift.Hue := dlg.HueShift;
-  theme.Shift.Saturation := dlg.SaturationShift;
-  theme.Shift.Lightness := dlg.LightnessShift;
-  theme.Effects.HoverStrength := dlg.HoverStrength;
+  dlg.store(theme);
   Modified;
 end;
 

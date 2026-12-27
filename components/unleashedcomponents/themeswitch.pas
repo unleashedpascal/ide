@@ -40,10 +40,12 @@ type
 
   { TThemeSwitchItem }
 
-  // one theme the switch offers: a preset of the attached TAppTheme with its icon
+  // one theme the switch offers: a preset or a saved theme of the attached
+  // TAppTheme with its icon
   TThemeSwitchItem = class(TCollectionItem)
   private
     FPreset: TThemePreset;
+    FTheme: string;
     FGlyph: TThemeGlyph;
     FCaption: string;
     FImageIndex: TImageIndex;
@@ -51,6 +53,8 @@ type
     FVisible: boolean;
     FHint: string;
     procedure setPreset(value: TThemePreset);
+    procedure setTheme(const value: string);
+    function shows(preset: TThemePreset; const saved: string): boolean;
     procedure setGlyph(value: TThemeGlyph);
     procedure setCaption(const value: string);
     procedure setImageIndex(value: TImageIndex);
@@ -61,14 +65,18 @@ type
   public
     constructor Create(ACollection: TCollection); override;
     procedure Assign(Source: TPersistent); override;
-    // the caption, or the name of the preset when the caption is empty
+    // the caption, or the name of the saved theme or of the preset when the caption is empty
     function ShownCaption: string;
     // the glyph, tgAuto resolved to the one of the preset
     function ShownGlyph: TThemeGlyph;
   published
     property Preset: TThemePreset read FPreset write setPreset default tpLight;
+    // a saved theme of the TAppTheme by its name; a name sets Preset to
+    // tpCustom. Empty under tpCustom, the item stands for the custom look
+    // the TAppTheme shows by itself
+    property Theme: string read FTheme write setTheme;
     property Glyph: TThemeGlyph read FGlyph write setGlyph default tgAuto;
-    // empty shows the name of the preset
+    // empty shows the name of the saved theme or of the preset
     property Caption: string read FCaption write setCaption;
     // an image of Images in place of the glyph; -1 keeps the glyph
     property ImageIndex: TImageIndex read FImageIndex write setImageIndex default -1;
@@ -168,7 +176,7 @@ type
     // the item that shows the theme on screen
     function findCurrent: integer;
     procedure sync(animated: boolean);
-    function presetDark(preset: TThemePreset): boolean;
+    function itemDark(item: TThemeSwitchItem): boolean;
     // the indexes of the visible items, in their order; the switch takes two
     function shown: TIntegerDynArray;
     function placeOf(index: integer): integer;
@@ -595,6 +603,7 @@ begin
   if Source is TThemeSwitchItem then begin
     var src := TThemeSwitchItem(Source);
     FPreset := src.FPreset;
+    FTheme := src.FTheme;
     FGlyph := src.FGlyph;
     FCaption := src.FCaption;
     FImageIndex := src.FImageIndex;
@@ -612,7 +621,7 @@ end;
 
 function TThemeSwitchItem.ShownCaption: string;
 begin
-  result := if FCaption <> '' then FCaption else presetCaption(FPreset);
+  result := if FCaption <> '' then FCaption else if FTheme <> '' then FTheme else presetCaption(FPreset);
 end;
 
 function TThemeSwitchItem.ShownGlyph: TThemeGlyph;
@@ -624,7 +633,21 @@ procedure TThemeSwitchItem.setPreset(value: TThemePreset);
 begin
   if FPreset = value then exit;
   FPreset := value;
+  if value <> tpCustom then FTheme := '';
   Changed(false);
+end;
+
+procedure TThemeSwitchItem.setTheme(const value: string);
+begin
+  if FTheme = value then exit;
+  FTheme := value;
+  if value <> '' then FPreset := tpCustom;
+  Changed(false);
+end;
+
+function TThemeSwitchItem.shows(preset: TThemePreset; const saved: string): boolean;
+begin
+  result := (FPreset = preset) and ((preset <> tpCustom) or (FTheme = '') or SameText(FTheme, saved));
 end;
 
 procedure TThemeSwitchItem.setGlyph(value: TThemeGlyph);
@@ -945,16 +968,18 @@ begin
   Invalidate;
 end;
 
-function TThemeSwitch.presetDark(preset: TThemePreset): boolean;
+function TThemeSwitch.itemDark(item: TThemeSwitchItem): boolean;
 begin
-  match preset of
+  match item.Preset of
     tpNone, tpSystem: result := systemDark;
     tpCustom: begin
       var t := resolvedTheme;
-      result := (t <> nil) and isDarkColor(buildPalette(t.Custom.Seed)[COLOR_BTNFACE]);
+      if t = nil then exit(false);
+      var named := if item.Theme <> '' then t.Themes.find(item.Theme) else t.currentTheme;
+      result := isDarkColor((if named <> nil then named.Palette else buildPalette(t.Custom.Seed))[COLOR_BTNFACE]);
     end;
   else
-    result := isDarkColor(presetPalette(preset)[COLOR_BTNFACE]);
+    result := isDarkColor(presetPalette(item.Preset)[COLOR_BTNFACE]);
   end;
 end;
 
@@ -972,12 +997,16 @@ begin
   end;
   // a choice made here stays while it shows what is on screen, also when
   // two items carry the same preset
-  for var i in places do if (i = FItemIndex) and (FThemes[i].Preset = preset) then exit(i);
-  for var i in places do if FThemes[i].Preset = preset then exit(i);
+  var named := if t <> nil then t.currentTheme else nil;
+  var current := if named <> nil then named.Name else '';
+  if preset = tpCustom then
+    for var i in places do if (FThemes[i].Theme <> '') and SameText(FThemes[i].Theme, current) then exit(i);
+  for var i in places do if (i = FItemIndex) and FThemes[i].shows(preset, current) then exit(i);
+  for var i in places do if FThemes[i].shows(preset, current) then exit(i);
   if preset = tpSystem then
     for var i in places do if FThemes[i].Preset = (if dark then tpDark else tpLight) then exit(i);
   // no item of the preset: the first one as light or as dark as the screen
-  for var i in places do if presetDark(FThemes[i].Preset) = dark then exit(i);
+  for var i in places do if itemDark(FThemes[i]) = dark then exit(i);
   result := places[0];
 end;
 
@@ -1027,7 +1056,7 @@ begin
   Invalidate;
   var t := resolvedTheme;
   if FAutoApply and (t <> nil) and not (csDesigning in ComponentState) then begin
-    t.Preset := preset;
+    if FThemes[index].Theme <> '' then t.Theme := FThemes[index].Theme else t.Preset := preset;
     t.Active := true;
   end;
   if changed and not (csLoading in ComponentState) and Assigned(FOnChange) then FOnChange(self, preset);

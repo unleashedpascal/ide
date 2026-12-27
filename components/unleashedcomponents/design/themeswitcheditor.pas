@@ -23,7 +23,7 @@ type
 
   { TThemeChoiceForm }
 
-  // the themes a TThemeSwitch offers: a row per preset of the TAppTheme with
+  // the themes a TThemeSwitch offers: a row per preset and per saved theme of the TAppTheme with
   // a check box to show it, the icon picked from a list that draws the
   // icons, its caption and its place in the order; a live switch below
   TThemeChoiceForm = class(TForm)
@@ -31,6 +31,7 @@ type
     type
       TChoiceRow = record
         Preset: TThemePreset;
+        Theme: string;
         Shown: boolean;
         Glyph: TThemeGlyph;
         Caption: string;
@@ -55,6 +56,7 @@ type
     procedure build;
     procedure stack(page: TWinControl; var prev: TControl; c: TControl; space: integer);
     procedure loadRows;
+    function rowName(k: integer): string;
     procedure fillRow(k: integer);
     procedure readRow(k: integer);
     procedure swapRows(a, b: integer);
@@ -121,7 +123,7 @@ uses
 resourcestring
   CAPTION_CHOICE = 'Themes of %s';
   LABEL_INTRO = 'Check the themes the switch offers and pick an icon for each. The order of the rows is the order in the switch.';
-  LABEL_ATTACHED = 'The themes are the presets of %s.';
+  LABEL_ATTACHED = 'The themes are the presets and the saved themes of %s.';
   LABEL_UNATTACHED = 'No TAppTheme on this form: the switch drives the TAppTheme of the application.';
   LABEL_SWITCH_NOTE = 'Style twSwitch shows the first two checked themes: the first one on the left, the second one on the right.';
   HEADER_THEME = 'Theme';
@@ -191,11 +193,15 @@ procedure TThemeChoiceForm.loadRows;
 begin
   FRows := [];
   // the items of the switch first, in their order, then the other presets
+  // and the other saved themes of the TAppTheme
   var seen: set of TThemePreset := [];
+  var names := autofree TStringList.Create;
+  names.CaseSensitive := false;
   for var i := 0 to FSwitch.Themes.Count-1 do begin
     var item := FSwitch.Themes[i];
     var row: TChoiceRow;
     row.Preset := item.Preset;
+    row.Theme := item.Theme;
     row.Shown := item.Visible;
     row.Glyph := item.Glyph;
     row.Caption := item.Caption;
@@ -204,12 +210,13 @@ begin
     row.IconColor := item.IconColor;
     row.Hint := item.Hint;
     FRows += [row];
-    seen += [item.Preset];
+    if item.Theme <> '' then names.Add(item.Theme) else seen += [item.Preset];
   end;
   for var p := low(TThemePreset) to high(TThemePreset) do begin
     if p in seen then continue;
     var row: TChoiceRow;
     row.Preset := p;
+    row.Theme := '';
     row.Shown := false;
     row.Glyph := tgAuto;
     row.Caption := '';
@@ -219,6 +226,28 @@ begin
     row.Hint := '';
     FRows += [row];
   end;
+  var theme := FSwitch.Theme;
+  if theme = nil then exit;
+  for var i := 0 to theme.Themes.Count-1 do begin
+    var saved := theme.Themes[i].Name;
+    if (saved = '') or (names.IndexOf(saved) >= 0) then continue;
+    var row: TChoiceRow;
+    row.Preset := tpCustom;
+    row.Theme := saved;
+    row.Shown := false;
+    row.Glyph := tgAuto;
+    row.Caption := '';
+    row.Existing := false;
+    row.ImageIndex := -1;
+    row.IconColor := clDefault;
+    row.Hint := '';
+    FRows += [row];
+  end;
+end;
+
+function TThemeChoiceForm.rowName(k: integer): string;
+begin
+  result := if FRows[k].Theme <> '' then FRows[k].Theme else presetCaption(FRows[k].Preset);
 end;
 
 procedure TThemeChoiceForm.build;
@@ -464,10 +493,10 @@ procedure TThemeChoiceForm.fillRow(k: integer);
 begin
   var row := FRows[k];
   FChecks[k].Checked := row.Shown;
-  FChecks[k].Caption := presetCaption(row.Preset);
+  FChecks[k].Caption := rowName(k);
   FIcons[k].ItemIndex := ord(row.Glyph);
   FCaptions[k].Text := row.Caption;
-  FCaptions[k].TextHint := presetCaption(row.Preset);
+  FCaptions[k].TextHint := rowName(k);
   FIcons[k].Invalidate;
 end;
 
@@ -584,6 +613,7 @@ begin
       if not row.Shown and not row.Existing then continue;
       var item := items.Add;
       item.Preset := row.Preset;
+      item.Theme := row.Theme;
       item.Glyph := row.Glyph;
       item.Caption := row.Caption;
       item.ImageIndex := row.ImageIndex;
