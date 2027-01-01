@@ -8190,8 +8190,13 @@ begin
   if CodeCompleteClassNode.Desc <> ctnDispinterface then begin
     if Parts[ppIndex].StartPos>0 then
       ResolveIndexType;
-    CompleteReadSpecifier;
-    CompleteWriteSpecifier;
+    if not (cmsAutoProperties in Scanner.CompilerModeSwitches)
+    or (Parts[ppParamList].StartPos>0)
+    or (Parts[ppReadWord].StartPos>0) or (Parts[ppWriteWord].StartPos>0)
+    or (CodeCompleteClassNode.Desc in AllClassInterfaces) then begin
+      CompleteReadSpecifier;
+      CompleteWriteSpecifier;
+    end;
     CompleteStoredSpecifier;
   end;
   CompleteSemicolon;
